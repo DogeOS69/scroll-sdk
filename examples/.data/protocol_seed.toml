@@ -1,10 +1,12 @@
 # protocol_seed.toml - operator-supplied input for generate_protocol_context.
 #
-# Matches the current dogeos_protocol::ProtocolContextFile input shape used by
-# crates/test_utils/src/bin/generate_protocol_context.rs.
+# Matches the generate_protocol_context input shape on Core v0.3.0-develop
+# (after Core #1911). Core v0.3.0-beta.8 and earlier images reject this file:
+# they expect genesis_state_root and key_rotation_min_grace_wf_txs instead.
+# `scrollsdk setup bridge-init --step 1-prepare` writes this file for you.
 
 [protocol]
-protocol_version = 2
+protocol_version = 1
 dogecoin_chain_id = 111_111
 l2_chain_id = 6_281_971
 eth_chain_id = 32_382
@@ -14,17 +16,20 @@ eth_chain_id = 32_382
 # zero values are acceptable.
 initial_ethereum_block_hash = "0x0000000000000000000000000000000000000000000000000000000000000000"
 initial_tx_index = 0
-initial_tx_blob_index = 0
 
 # L2 genesis facts. These must be computed from the L2 genesis.json for the
-# deployment; production loaders reject zero values.
+# deployment; production loaders reject zero values. genesis_block_hash is the
+# block-0 header hash, not the genesis state root; replace the placeholder.
 genesis_batch_hash = "0x8c873ede475f2831e9d57b1f32641c4409a24311c4df6f1a3d7114eb9358b1de"
-genesis_state_root = "0x81c777d8b8d3f71224b8e8d6c38e84efa20ff55bcecfd7ff74a5ce108db5a4f2"
+genesis_block_hash = "0x0000000000000000000000000000000000000000000000000000000000000000"
+# Initial SystemConfig signer. Replace with the primary sequencer signer address.
+initial_system_signer = "0x0000000000000000000000000000000000000000"
 
 [protocol_config_seed.protocol_config]
 l2_chain_id = 6_281_971
 eth_chain_id = 32_382
-key_rotation_min_grace_wf_txs = 100
+# Minimum RotateKey grace, in Dogecoin blocks (1 to 260000). 1440 is about a day.
+key_rotation_min_grace_blocks = 1_440
 min_deposit_sats = 100_000
 
 [protocol_config_seed.protocol_config.deposit_queue_transform]

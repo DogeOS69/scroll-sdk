@@ -191,14 +191,33 @@ the runtime values from the actual contract output:
 
 ```bash
 scrollsdk setup prep-charts -N
+```
+
+Then install the bridge services in this order. Reth and `l1-interface` are already
+running from the base step.
+
+1. The DA submitter.
+2. The TSO, then the CubeSigner signer. The withdrawal processor registers with
+   the TSO at startup and exits if that fails, so the TSO must be listening
+   first. `make install-tso` waits for the TSO `/health` probe, which is enough;
+   do not wait for anything more, because the TSO's handshake back to the
+   withdrawal processor retries. The CubeSigner signer and partner signers poll
+   the TSO and need no inbound address.
+3. The withdrawal processor, then the proof coordinator and the dstack worker
+   controller.
+4. The fee oracle, once its oracle contract and writer permissions are
+   confirmed. The eager materializer is optional and goes last, followed by the
+   frontends.
+
+```bash
+make install-eth-da-submitter
 make install-tso
 make install-cubesigner-signer
 make install-withdrawal-processor
 make install-proof-coordinator
-make install-eager-materializer
-make install-eth-da-submitter
-make install-fee-oracle
 make install-dstack-controller
+make install-fee-oracle
+make install-eager-materializer
 make install-frontends
 ```
 

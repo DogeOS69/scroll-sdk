@@ -251,8 +251,10 @@ moved into the supported TOML fields. Operator credentials remain local; the
 deployment kit must not replace these trust decisions.
 
 Leave `allowed_next_bridge_script_hashes` and `allowed_next_sequencer_signers`
-empty/unset until separately approving those operations. Normal startup does
-not require pre-approving an unknown future rotation.
+empty until an approved planned rotation. An empty allowlist reports
+`not_configured`, refuses every rotation, and does not block `/ready`. Add a
+target only for an approved planned rotation, never just to make a rotation
+report serving.
 
 ## 5. Start and check
 
@@ -264,8 +266,8 @@ not require pre-approving an unknown future rotation.
 `start` performs Compose validation and starts/recreates only this signer.
 `check` verifies the runtime attestation identity, network, `enforce`, and serving
 AdvanceL1/AdvanceL2 capabilities. Retry after startup if necessary; failures
-must be investigated, not bypassed. An unrelated global `/ready` 503 caused by
-unapproved future rotation targets does not fail this normal-service check.
+must be investigated, not bypassed. Rotations with empty allowlists report
+`not_configured` and affect neither this check nor `/ready`.
 
 Check also with the bridge operator that your **specific registered public key**
 has recent, advancing authenticated TSO polls. On their private TSO metrics,
@@ -370,17 +372,18 @@ may make rollback unsafe; preserve a stopped pre-upgrade backup.
 | Import fails | Check the manifest SHA-256 from the Governance record, an unpacked complete kit, and its network |
 | Start refuses the active kit | Re-import the approved kit; never edit files under `bundles/` |
 | Local checks fail | Inspect `/policy` for AdvanceL1/L2 blocks; check RPC quorum, release pins, proof artifacts and network |
-| `/ready` is 503 only for future rotations | Keep those targets unapproved; use the capability-specific check above |
+| `/ready` is 503 | Inspect `/policy`: an empty rotation allowlist (`not_configured`) never causes it; look for a blocked AdvanceL1/L2, or a rotation with targets that does not serve |
 | No TSO polls | Check outbound DNS/routes, TSO endpoint, transport registration and clock; local health is insufficient |
 | No proof artifact access | Check the request's proof-store origin/access, not the Ethereum DA blob bucket |
 | Stop takes up to 60 seconds | Compose sends SIGTERM, then may force-kill after the grace period; do not mistake a forced exit for an application-level drain or delete SQLite files |
 | Port already used | Keep dynamic loopback ports or choose unique explicit ports in `.env` |
 
 Monitor queue age, worker failures, artifact fetch, source-set verdicts and
-per-capability serving state from `/metrics`. Global readiness includes future
-rotation capabilities, so it is not a substitute for capability-specific
-alerts. Keep HTTP/metrics on loopback, or explicitly restrict a private/VPN
-monitoring listener. Do not expose these ports publicly to operate a signer.
+per-capability serving state from `/metrics`. `/ready` is a single aggregate
+(rotations with empty allowlists report `not_configured` and do not count), so
+it is not a substitute for capability-specific alerts. Keep HTTP/metrics on
+loopback, or explicitly restrict a private/VPN monitoring listener. Do not
+expose these ports publicly to operate a signer.
 
 The nested `docker-compose/` files remain as a legacy reference for existing
 CLI-managed deployments. They are not steps in this standalone workflow. Do not
