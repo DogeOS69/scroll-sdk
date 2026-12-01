@@ -150,7 +150,7 @@ groups:
       description: Job {{ $labels.job }} has kept stale WF specifications across dispatch ticks for 5 minutes. Check external proposal reconciliation and replay cleanup.
   - alert: AttestationSignerNotReady
     previousAnnotations: {"summary": "An attestation signer is not ready.", "description": "Attestation signer {{ $labels.instance }} has been unready for 2 minutes. Bridge transactions need enough ready attestation signers to reach quorum. Check its signing backend, namespace, and policy mode."}
-    timingAnnotations: {"description": "Attestation signer {{ $labels.instance }} has reported incomplete production readiness for __TIME_for__. Inspect /ready capability details; missing rotation policy can block full readiness while AdvanceL1/AdvanceL2 remain usable. This does not by itself establish a signing outage or lost quorum."}
+    timingAnnotations: {"description": "Attestation signer {{ $labels.instance }} has reported incomplete production readiness for __TIME_for__. Inspect /ready capability details. A rotation with an empty allowlist reports not_configured and does not block readiness; a capability that cannot serve does, including a rotation that has allowlisted targets but cannot serve them. AdvanceL1/AdvanceL2 may still be usable. This does not by itself establish a signing outage or lost quorum."}
     expr: attestation_signer_ready == 0
     for: 2m
     labels:
@@ -158,7 +158,7 @@ groups:
       service: attestation-signer
     annotations:
       summary: An attestation signer is not ready.
-      description: Attestation signer {{ $labels.instance }} has reported incomplete production readiness for 2 minutes. Inspect /ready capability details; missing rotation policy can block full readiness while AdvanceL1/AdvanceL2 remain usable. This does not by itself establish a signing outage or lost quorum.
+      description: Attestation signer {{ $labels.instance }} has reported incomplete production readiness for 2 minutes. Inspect /ready capability details. A rotation with an empty allowlist reports not_configured and does not block readiness; a capability that cannot serve does, including a rotation that has allowlisted targets but cannot serve them. AdvanceL1/AdvanceL2 may still be usable. This does not by itself establish a signing outage or lost quorum.
   - alert: CubeSignerNotReady
     timingAnnotations: {"description": "CubeSigner gateway {{ $labels.instance }} has been unable to sign with the required policy for __TIME_for__. Check the CubeSigner session, the attached signing policy, and the gateway logs."}
     expr: min by (job, instance) ({__name__=~"cubesigner_signer_ready|cubesigner_signer_production_policy_ready"}) == 0
