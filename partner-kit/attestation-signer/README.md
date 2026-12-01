@@ -252,7 +252,8 @@ deployment kit must not replace these trust decisions.
 
 Leave `allowed_next_bridge_script_hashes` and `allowed_next_sequencer_signers`
 empty until an approved planned rotation. An empty allowlist reports
-`not_configured`, refuses every rotation, and does not block `/ready`. Add a
+`not_configured`, approves no allowlisted target, and does not block `/ready`;
+RotateKey can still sign the self-funding input of a replay-verified rotation. Add a
 target only for an approved planned rotation, never just to make a rotation
 report serving.
 
