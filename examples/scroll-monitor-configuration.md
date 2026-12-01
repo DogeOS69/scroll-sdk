@@ -487,9 +487,12 @@ replacement fee-cap rejection. A full pending-transaction window, unavailable
 fee samples or a window budget are not evidence of a fee-cap block. The independent
 `EthDAPublishBacklogStalled` still detects publication stalled for those reasons.
 
-An attestation signer's `/ready` covers all production capabilities. Missing
-rotation policy can make it return 503 while AdvanceL1/AdvanceL2 remain usable;
-inspect the capability details before concluding that signing quorum is lost.
+An attestation signer's `/ready` covers all production capabilities. A rotation
+with an empty allowlist reports `not_configured` and does not affect it. A
+capability that cannot serve makes it return 503, including a rotation that has
+allowlisted targets but cannot serve them; AdvanceL1/AdvanceL2 may still be
+usable. Inspect the capability details before concluding that signing quorum
+is lost.
 
 Fee-oracle balances are denominated in the transaction chain's native token
 (DOGE on DogeOS L2). The existing `minimumEth` values key and
