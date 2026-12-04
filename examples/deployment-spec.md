@@ -168,14 +168,15 @@ plan --help` before starting. AWS, Kubernetes and the external RPCs
 referenced here already exist. PostgreSQL is needed when deploying Blockscout,
 or when explicitly selecting PostgreSQL for dstack. The SQLite example does not
 select Blockscout database initialization; PostgreSQL can be deferred while
-preparing the chain. The four AWS KMS signing identities in `identities` (DA submitter, fee oracle
-and the two Reth sequencer signers) are prepared outside the CLI, key and
-workload role, and selected by key ID or alias with `action: reuse`; the CLI
-does not create them. Apply creates or reuses the Bridge sequencer key selected
-by `preparation.bridge.production.sequencerKms`. It also creates/reconciles the declared proof bucket, its workload
-roles and token Secret, and publishes the real proof program bundle. Secret
-upload is a separate operator step in this example. The selected archive step creates the blob bucket and applies its reviewed public-read policy. Plan itself
-does not provision resources;
+preparing the chain. AWS resources are prepared outside the CLI with your
+infrastructure templates and referenced from the spec: the five KMS signing keys
+(DA submitter, fee oracle, the two Reth sequencer signers in `identities`, and the
+Bridge sequencer key in `preparation.bridge.production.sequencerKms`), the
+workload roles in `infrastructure.aws.roles`, the proof and blob buckets and the
+proof token Secret. Each is selected with `action: reuse` (`configure` for the
+blob bucket). `setup aws` reads and pins them and changes no AWS resource; apply
+publishes the real proof program bundle. Secret upload is a separate operator
+step in this example. Plan itself does not provision resources;
 generated configuration does not establish runtime access.
 
 ## Public application ALBs and other ingresses
@@ -263,7 +264,8 @@ placeholders, not working identities or credentials.
 | Ethereum anchor | Keep `ethereumAnchor.blockTag: finalized` for a fresh deployment. Apply resolves and saves the finalized block hash/height with transaction index 0 before DA starts. An explicit historical `blockNumber` and `transactionIndex` pair is available for reviewed overrides; do not combine it with `blockTag`. |
 | Attestation identities | Fill `bridge.attestation.signers` from approved Governance records: one `name`, `attestationPubkey` and `transportPubkey` per signer, in initial Bridge public-key order. `bridge.attestation.threshold` selects the required signatures; the member count derives from the list. No descriptor files or publicly reachable signer endpoints are required. |
 | Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.10` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
-| Proof resources | The example selects `preparation.proofAws.action: create`; apply provisions/reconciles the proof bucket, IAM/IRSA roles and token Secret, then writes `proof-aws.json`. For existing resources use `action: reuse` with `existing-public-s3` or `existing-gateway`. Optional role names and Secret name select nonstandard resources; ARNs are queried. Reuse makes no AWS changes and verifies account, bucket region, EKS trust and current Secret metadata. Access/readback still needs validation during publication. |
+| Workload roles and KMS keys | Fill `infrastructure.aws.roles` with the existing same-account role ARNs and each `kms.keyId` / `sequencerKms.keyId` with an existing key ARN, ID or alias. The roles must already allow their KMS signing, S3 and Secret access; the withdrawal-processor role also signs with the Bridge sequencer key. |
+| Proof resources | The example selects `preparation.proofAws: {action: reuse, publicReadMode: existing-public-s3}`: setup aws reads the existing proof bucket and token Secret metadata and writes `proof-aws.json`. Use `existing-gateway` with `publicEndpointUrl` for a gateway or CDN origin; optional `secretName` selects a nonstandard Secret. Public read access is configured outside the CLI. Access/readback still needs validation during publication. |
 | dstack credentials | Set `VASTAI_API_KEY` in the private environment file. `vastaiApiKeyEnv` names that variable; no extra key file is needed. The alternative `vastaiApiKeyFile` remains supported; choose only one. Importing credentials does not rent GPUs. |
 | Blob/proof buckets | Select two distinct bucket names; apply prepares the blob bucket as selected by `archive` and the proof bucket as selected by `proofAws`. Configure proof storage only at `proofArtifacts.s3`, and blob storage at `ethereumDa.blobArchive.s3`. The CLI derives Coordinator and Topology bucket/region/prefix/endpoint settings; repeating those fields in the spec is rejected. Proof region defaults to `infrastructure.aws.region`; set `proofArtifacts.s3.region` only for a different region. For AWS S3, omit `publicBaseUrl` to derive `https://<bucket>.s3.<region>.amazonaws.com`. Set it for a different HTTP read origin, such as a CDN or gateway; it must serve the same blob objects. Keep `keyPrefix` separate. Deriving a URL does not configure public-read permissions. Separate prefixes in one bucket are insufficient. |
 
@@ -351,22 +353,19 @@ Decide who controls each key before running plan:
 
 | Identity | How to obtain the public input | Private material |
 | --- | --- | --- |
-| Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: create}`; apply reads and pins its public key. | The private key stays in AWS KMS. |
+| Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: reuse, keyId: <existing key>}`; setup aws reads and pins its ARN and public key. | The private key stays in AWS KMS. |
 | Dogecoin fee wallet | Apply derives and pins its public key and funding address; no spec fields are needed. | Put its compressed WIF in `DOGECOIN_FEE_WALLET_KEY` in the private environment file. |
 | Three recovery signers | Each custodian creates or selects their own key and supplies only its compressed public key. Fill the three `bridge.recovery.publicKeys` entries in the agreed order. | Each custodian retains their private key and backup; do not collect these into the deployment env file. |
 | CubeSigner TEE | Provide the role/key reference described above; plan resolves the public key. | The hosted private key stays in CubeSigner. |
 | Three attestation signers | Copy each approved Governance record's paired public keys into `bridge.attestation.signers`. | Each partner retains their signer credentials. These are separate from the recovery keys. |
 
-With `sequencerKms: {action: create}`, apply creates or reuses
-`alias/dogeos/<metadata.name>/<eksClusterName>/bridge-sequencer`. It adds signing
-permissions to the existing proof AWS withdrawal role, preserving proof access,
-and derives the sequencer funding address from the pinned KMS public key and
-the TEE public key: the sequencing 2-of-2 described under funding below.
-For an existing key use `sequencerKms: {action: reuse, keyId: alias/EXISTING_KEY}`;
-its existing workload role must already permit `kms:GetPublicKey` and `kms:Sign`.
-The role defaults to the proof AWS withdrawal role; `roleArn` selects another
-existing role only when it does not conflict with proof access. Region defaults
-to `infrastructure.aws.region`. No sequencer WIF or public-key transcription is
+With `sequencerKms: {action: reuse, keyId: ...}`, setup aws reads the existing
+key, pins its ARN and compressed public key, and derives the sequencer funding
+address from it and the TEE public key: the sequencing 2-of-2 described under
+funding below. It does not create a key, assign an alias or grant permissions:
+`infrastructure.aws.roles.withdrawalProcessor` must already permit
+`kms:GetPublicKey` and `kms:Sign` on it. Region defaults to
+`infrastructure.aws.region`. No sequencer WIF or public-key transcription is
 needed. The local alternative is `sequencerPublicKey` plus `sequencerKeyEnv`;
 do not combine those fields with `sequencerKms`.
 
@@ -460,8 +459,8 @@ not query CubeSigner or download a proof release, and does not require signer
 public keys, recovery keys, Dogecoin RPC credentials, fee-wallet WIF, PostgreSQL,
 Vast credentials, ingress certificates, or runtime image tags. It needs a local
 SDK checkout and Docker for the contracts generator (or the explicit local
-contracts backend). KMS identities still require AWS access: apply may create or
-reuse the primary sequencer and Fee Oracle KMS keys and their IAM/IRSA resources.
+contracts backend). KMS identities still require AWS read access: apply reads and
+pins the existing sequencer and Fee Oracle KMS keys.
 It does not provision archive/proof buckets, prepare dstack, fund wallets,
 initialize the Bridge, or install services at this boundary.
 
@@ -693,11 +692,10 @@ default`) in the controller projects Secret and the appropriate IAM permissions;
 this switch does not provision either. It also enables automatic backend
 credential discovery. See the [controller guide](../charts/dstack-controller/README.md).
 
-The example already selects KMS identity creation for eth-da-submitter, fee-oracle
-and both sequencers.
-The example also selects `proofAws.action: create`. Optional `archive`,
-`databases` and `secretUpload` operations authorize further resource changes during
-apply. See the matching CLI's `docs/spec-preparation.md` for their input contracts
+The example selects existing KMS keys for eth-da-submitter, fee-oracle and both
+sequencers, `proofAws.action: reuse` and `archive.action: configure`; none of
+these changes AWS resources. Optional `databases` and `secretUpload` operations
+authorize further changes during apply. See the matching CLI's `docs/spec-preparation.md` for their input contracts
 and required destinations. Use the standard AWS credential provider chain for
 selected KMS operations; do not put cloud credentials in the spec.
 

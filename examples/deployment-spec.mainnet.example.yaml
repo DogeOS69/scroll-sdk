@@ -14,13 +14,13 @@ metadata:
 
 # Pin the shared-ALB templates and minimal existing-NLB chart interface.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
-# Includes Core beta.8 defaults and the Blockscout metrics-policy correction.
+# Bump to an SDK commit with the Core beta.10 defaults before planning.
 templates:
   sdkRevision: 41334952f2185b2dc1d324f68d3838be3e8cfaf6
 
-# Reference existing infrastructure; this spec does not create a cluster.
-# Apply creates AWS KMS keys and IAM/IRSA resources for the service signing identities:
-# eth-da-submitter, fee-oracle and both sequencers. P2P nodekeys remain local.
+# Reference existing infrastructure; this spec does not create a cluster, KMS
+# keys, IAM roles or buckets. Prepare those with your infrastructure templates and
+# reference them here; setup aws reads and pins them. P2P nodekeys remain local.
 infrastructure:
   provider: aws
   kubeContext: REPLACE_WITH_EKS_CONTEXT
@@ -62,6 +62,18 @@ infrastructure:
           endpoint: proof
           targetGroupArn: REPLACE_WITH_PROOF_TARGET_GROUP_ARN
           serviceRef: {name: proof-coordinator, port: 7788}
+    # Existing same-account workload roles; render binds each ServiceAccount to
+    # its role. They must already allow the KMS signing, S3 and Secret access
+    # the workload needs. The CLI derives no role name and grants nothing.
+    roles:
+      ethDaSubmitter: arn:aws:iam::000000000000:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
+      feeOracle: arn:aws:iam::000000000000:role/REPLACE_WITH_FEE_ORACLE_ROLE
+      sequencers:
+        0: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_0_ROLE
+        1: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_1_ROLE
+      proofCoordinator: arn:aws:iam::000000000000:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
+      # Also signs with the Bridge sequencer KMS key below.
+      withdrawalProcessor: arn:aws:iam::000000000000:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
   namespace: default
   sequencerCount: 2
   bootnodeCount: 2
@@ -96,8 +108,8 @@ accounts:
   # deployer:
   #   privateKey: "$ENV:DEPLOYER_PRIVATE_KEY"
 
-# AWS KMS signers are prepared outside the CLI (key and workload role); select
-# each existing key by ID or alias. The CLI never creates a KMS signer key.
+# AWS KMS signers are prepared outside the CLI: select each existing key by ARN,
+# key ID or alias. setup aws pins the resolved key ARN and public key.
 identities:
   ethDaSubmitter: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_ETH_DA_SUBMITTER_KMS_KEY}}
   feeOracle: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_FEE_ORACLE_KMS_KEY}}
@@ -282,7 +294,8 @@ images:
     # (`<tag>@sha256:<digest>`). The testnet example's tsuki-v0.14.3 is the
     # image Core v0.3.0-beta.10 pins for its e2e harness and is qualified for
     # harness process/mock runs only, so it is not a mainnet default.
-    # setup generate-from-spec refuses these placeholders.
+    # setup generate-from-spec refuses these placeholders; it does not check
+    # that the replacement is digest-pinned.
     l2Rpc: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
     l2Sequencer: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
     l2Bootnode: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
@@ -375,11 +388,10 @@ preparation:
     image: dogeos69/bridge-genesis-tools@sha256:72310b85ad52ec47d6385591a0e26ea5e13cca13a325c46fe6b093dbe8bb6c70
     # Apply creates the funding input at the default path when payments are needed.
     production:
-      # Apply creates/reuses the derived KMS alias and pins its public key.
-      # This is separate from the L2 Reth sequencer KMS keys.
-      sequencerKms: {action: create}
-      # Existing key: sequencerKms: {action: reuse, keyId: alias/EXISTING_KEY}
-      # The workload role defaults to the proofAws withdrawal role.
+      # Existing KMS key for the Dogecoin Bridge sequencer, separate from the L2
+      # Reth sequencer keys. setup aws pins its ARN and public key; the
+      # withdrawal-processor role above must allow signing with it.
+      sequencerKms: {action: reuse, keyId: alias/REPLACE_WITH_BRIDGE_SEQUENCER_KMS_KEY}
       # The spec selects KMS for the sequencer only; the fee wallet remains local.
       # Set DOGECOIN_FEE_WALLET_KEY in private deployment.env only.
       # Apply derives and pins the fee-wallet public key and funding address.
@@ -399,19 +411,18 @@ preparation:
     mode: real
   # Explicitly request publication using the same pinned release manifest.
   proofPublication: {}
-  # Apply creates/reconciles the proof bucket, workload IAM/IRSA roles and token
-  # secret, then generates .data/proof-aws.json. No ARN or receipt transcription.
+  # Existing proof bucket (proofArtifacts.s3) and proof token Secret: setup aws
+  # reads their metadata and writes .data/proof-aws.json. The bucket's public
+  # read access for external signers and Workers is configured outside the CLI;
+  # use existing-gateway with publicEndpointUrl for a gateway or CDN origin.
+  # Optional secretName selects a nonstandard existing Secret.
   proofAws:
-    action: create
-    publicReadMode: direct-s3
-  # Create the separate raw-blob bucket and grant the DA submitter write access
-  # to it and to segmentation sidecars in the resolved proof bucket.
-  # Public blob GET supports external signers; anonymous writes stay denied.
-  archive: {action: create, publicRead: true}
-  # To reuse resources without changing them: action: reuse with
-  # publicReadMode: existing-public-s3 (or existing-gateway + publicEndpointUrl).
-  # Optional coordinatorRoleName, withdrawalRoleName and secretName select
-  # nonstandard existing resource names; otherwise names derive from alias/cluster.
+    action: reuse
+    publicReadMode: existing-public-s3
+  # Existing raw-blob bucket (ethereumDa.blobArchive.s3): setup aws reads its
+  # region and changes nothing. Its policy (DA submitter writes, public blob
+  # reads for external signers, no anonymous writes) is configured outside the CLI.
+  archive: {action: configure}
   # Apply writes the signer deployment kit, then waits until its publication is
   # recorded before the final enforcing check.
   # No Secret upload or paid Worker launch is selected.

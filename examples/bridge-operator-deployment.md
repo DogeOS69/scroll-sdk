@@ -17,7 +17,7 @@ there as `deployment-spec.yaml` and `deployment.env`. Keep permissions private.
 | --- | --- |
 | spec: infrastructure | Existing ALB/listener/target-group references, matching EKS kubeContext and pinned SDK chart revision (see deployment-spec.md); instance name, AWS account/region, existing EKS cluster, namespace, two distinct blob/proof bucket names, create/reuse choices |
 | spec: network and endpoints | Dogecoin network, reachable external RPC and matching internal Kubernetes route, L2 chain ID, base domain/DNS, reviewed compatible Reth images; review the selected spec’s public Ethereum RPC defaults for actual blob-broadcast support |
-| spec: identities and custody | KMS create/reuse intent, CubeSigner role/key reference, three paired attestation/transport public identities from Governance, three recovery public keys |
+| spec: identities and custody | existing KMS keys and workload roles, CubeSigner role/key reference, three paired attestation/transport public identities from Governance, three recovery public keys |
 | spec: bridge and contracts | Future block-height timelock, thresholds, fees, unique deployment salt, dedicated L2 bridge-fee recipient (`L2_BRIDGE_FEE_RECIPIENT_ADDRESS` in `deployment.env`), and independent Dogecoin fee-vault recipient address |
 | deployment.env | Owner public address, external/internal Dogecoin RPC credentials, authenticated Ethereum provider URLs when using env references, local fee-wallet WIF, Vast.ai API key; database password only when referenced, optional Slack webhook |
 | Existing tools/accounts | AWS profile, kube context, Docker, CLI/SDK, authenticated CubeSigner CLI, GitHub release access; EKS, ingress/DNS/certificate and External Secrets Operator infrastructure |
@@ -39,8 +39,8 @@ All releases, including dstack and capacity-manager, use `infrastructure.namespa
 To generate and review genesis before completing the rest of the deployment
 inputs, use `scrollsdk setup plan --until genesis`, then `scrollsdk setup apply`.
 This prepares only the required deployer, primary sequencer and Fee Oracle
-identities and the contracts artifacts. KMS-backed identities may create AWS
-resources. Apply returns `paused` after writing `deployment/.data/genesis.json`;
+identities and the contracts artifacts. KMS-backed identities select existing
+keys and roles; the CLI reads them and creates no AWS resource. Apply returns `paused` after writing `deployment/.data/genesis.json`;
 it does not continue into Bridge initialization or service installation.
 See [Generate genesis first and stop](deployment-spec.md#generate-genesis-first-and-stop)
 for required inputs and how to expand the plan later without regenerating genesis.
