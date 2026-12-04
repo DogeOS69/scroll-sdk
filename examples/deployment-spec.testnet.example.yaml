@@ -18,9 +18,9 @@ metadata:
 
 # Pin the shared-ALB templates and minimal existing-NLB chart interface.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
-# Bump to an SDK commit with the Core beta.10 defaults before planning.
+# Includes the Core beta.10 defaults and the beta.10 spec schema (SDK PR #226).
 templates:
-  sdkRevision: 41334952f2185b2dc1d324f68d3838be3e8cfaf6
+  sdkRevision: 1af2746c90c65be10c0d0992f5da4fd0353be69e
 
 # Reference existing infrastructure; this spec does not create a cluster, KMS
 # keys, IAM roles or buckets. Prepare those with your infrastructure templates and
