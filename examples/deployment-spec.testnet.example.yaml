@@ -7,9 +7,10 @@
 # This file contains no private keys, signer sessions or working credentials.
 # WARNING: the Reth pin below (rollup-node tsuki-v0.14.3) is qualified by Core
 # for harness process/mock runs only, but this example selects real/enforce
-# proofs. Replace it under images.services with a rollup-node image qualified
-# for real proving before planning, or set proofTopology to mock/observe for a
-# rehearsal on this image.
+# proofs. The CLI does not check this: before planning, replace the three Reth
+# tags under images.services with a rollup-node image qualified for real proving.
+# A mock/observe rehearsal needs a different proof setup that this example does
+# not cover (no capacityManager, proofRelease or proofPublication).
 version: "1.0"
 
 metadata:

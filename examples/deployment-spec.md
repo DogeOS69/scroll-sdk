@@ -152,12 +152,15 @@ starters pin `templates.sdkRevision` to `1af2746c90c65be10c0d0992f5da4fd0353be69
 the merge of [SDK PR #226](https://github.com/DogeOS69/scroll-sdk/pull/226) on
 `v0.3.0-develop`. It carries the Core v0.3.0-beta.10 values templates, the
 application-owned ALB/NLB charts and the chart pins the current CLI checks.
-Make sure the SDK checkout used by `--sdk-dir` contains that commit before
-planning:
+Fetch that commit into the SDK checkout used by `--sdk-dir` before planning,
+and check that it is present:
 
 ```bash
-git -C /path/to/scroll-sdk fetch origin v0.3.0-develop
+git -C /path/to/scroll-sdk fetch origin 1af2746c90c65be10c0d0992f5da4fd0353be69e
+git -C /path/to/scroll-sdk cat-file -e '1af2746c90c65be10c0d0992f5da4fd0353be69e^{commit}'
 ```
+
+Fetching `v0.3.0-develop` also brings it in while that branch contains it.
 
 The pin selects committed templates and matching chart versions; working-tree
 edits do not affect it. A later reviewed revision can replace the pin when it
@@ -226,7 +229,7 @@ Final AWS chart preparation rejects enabled public application ingresses without
 an existing binding. To omit a public endpoint, remove its binding and explicitly
 disable its corresponding ingress in operator values; remove any stale binding
 and `existingAlbBinding` marker when migrating an already generated deployment.
-See the [pinned existing-ALB guide](https://github.com/DogeOS69/scroll-sdk/blob/58acf6b9b64adf59f2e0d4a095010958d4e16472/examples/existing-alb.md)
+See the [existing-ALB guide](existing-alb.md)
 for routing, NetworkPolicy and lifecycle checks. Bootnode TCP P2P NLBs remain
 separate. These templates and checks do not establish live deployment acceptance.
 
