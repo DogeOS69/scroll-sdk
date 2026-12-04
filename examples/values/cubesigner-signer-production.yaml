@@ -1,7 +1,7 @@
 image:
   repository: dogeos69/cubesigner-signer
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:a6e04bfd8048e29240695a682e4c883d4bfc98fee17c72468414bbd624d06eb1
 
 global:
   nameOverride: "cubesigner-signer"

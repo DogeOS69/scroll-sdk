@@ -1,12 +1,12 @@
 # protocol_seed.toml - operator-supplied input for generate_protocol_context.
 #
-# Matches the generate_protocol_context input shape on Core v0.3.0-develop
-# (after Core #1911). No released Core tag accepts it yet: v0.3.0-beta.9 and
-# earlier expect key_rotation_min_grace_wf_txs (beta.8 and earlier also expect
-# genesis_state_root), and so do the beta.8 images this repository pins.
-# `scrollsdk setup bridge-init --step 1-prepare` writes this file; released CLI
-# versions write the beta.9 shape (genesis_block_hash with
-# key_rotation_min_grace_wf_txs).
+# Matches the generate_protocol_context input shape of Core v0.3.0-beta.10,
+# the release these examples pin (key_rotation_min_grace_blocks, Core #1911).
+# v0.3.0-beta.9 and earlier expect key_rotation_min_grace_wf_txs instead
+# (beta.8 and earlier also expect genesis_state_root).
+# `scrollsdk setup bridge-init --step 1-prepare` writes this file; CLI versions
+# that predate key_rotation_min_grace_blocks write the beta.9 shape
+# (genesis_block_hash with key_rotation_min_grace_wf_txs).
 
 [protocol]
 protocol_version = 1
@@ -34,7 +34,10 @@ l2_chain_id = 6_281_971
 eth_chain_id = 32_382
 # Minimum RotateKey grace, in Dogecoin blocks (1 to 260000). 1440 is about a day.
 key_rotation_min_grace_blocks = 1_440
-min_deposit_sats = 100_000
+# Smallest deposit the bridge accepts, in satoshis (100_000_000 = 1 DOGE, the
+# CLI default). Core refuses a value below DUST_AMOUNT_SATS (1_000_000) when it
+# builds the protocol context (Core #1585).
+min_deposit_sats = 100_000_000
 
 [protocol_config_seed.protocol_config.deposit_queue_transform]
 l1_scroll_messenger_address = "0xbdcface31b496ed536c93483e3a4e7b4a2c19a55"

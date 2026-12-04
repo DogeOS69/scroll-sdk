@@ -207,10 +207,24 @@ def validate_rpc_config(root):
         sources = group.get('sources', [])
         domains = [source.get('trust_domain_id') for source in sources]
         require(len(sources) >= threshold and all(isinstance(d, str) and d.strip() for d in domains) and len(set(domains)) == len(domains), 'Provide enough distinct trust domains for ' + field)
+        # Core v0.3.0-beta.10 refuses a threshold of half or less (Core #1812):
+        # two disjoint halves could each reach agreement.
+        require(threshold * 2 > len(sources), f'required_agreement for {field} must be a strict majority of its {len(sources)} sources')
+        hosts = {}
         for source in sources:
             url = urlparse(source.get('rpc_url', ''))
             require(url.scheme in ('http', 'https') and url.hostname and not url.hostname.endswith(('.invalid', '.example')) and not url.username and not url.password and not url.query and not url.fragment, 'Replace placeholders with supported RPC URLs for ' + field)
             require(all('REPLACE_WITH_' not in str(v) for v in source.values()), 'Fill or remove credential placeholders for ' + field)
+            # Core compares hosts case-insensitively, ignoring scheme, port, path
+            # and a trailing dot, and refuses two sources on one host (Core #1793).
+            host = url.hostname.rstrip('.')
+            require(host not in hosts, f'{field} sources {hosts.get(host)} and {source.get("trust_domain_id")} use the same RPC host')
+            hosts[host] = source.get('trust_domain_id')
+    l2_policy = policy.get('advance_l2_policy', {})
+    frontier = l2_policy.get('l2_frontier_required_agreement', 1)
+    rollup_nodes = sum(source.get('rollup_node', True) is True for source in l2_policy.get('l2_sources', {}).get('sources', []))
+    require(type(frontier) is int and 1 <= frontier <= rollup_nodes,
+            f'advance_l2_policy.l2_frontier_required_agreement = {frontier} needs at least that many l2_sources with rollup_node = true (found {rollup_nodes})')
     # A previous env-based deployment must explicitly migrate its private source
     # configuration. Do not silently ignore a leftover operator.env file.
     legacy = root / 'operator.env'

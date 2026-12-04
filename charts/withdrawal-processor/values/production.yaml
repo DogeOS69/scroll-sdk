@@ -118,18 +118,6 @@ env:
   - name: DOGEOS_WITHDRAWAL_DEBUG_SKIP_TSO_POLLING # Optional, bool, debug only: skip TSO polling; default false
     value: "false"
 
-  - name: DOGEOS_WITHDRAWAL_ROTATE_KEY_V2 # Optional, bool, enable RotateKey v2 path (when enabled, requires replay_sqlite_path + protocol_context_json); default false
-    value: "true"
-
-  - name: DOGEOS_WITHDRAWAL_ADVANCE_L1_BUILDER_V2 # Optional, bool, enable AdvanceL1 builder v2 (when enabled, requires replay_sqlite_path + protocol_context_json); default false
-    value: "true"
-
-  - name: DOGEOS_WITHDRAWAL_ADVANCE_L2_BUILDER_V2 # Optional, bool, enable AdvanceL2 builder v2 (when enabled, requires celestia_indexer.fetch_and_decode_blobs=true and replay/protocol context); default false
-    value: "true"
-
-  - name: DOGEOS_WITHDRAWAL_WF_WITHDRAWAL_PARITY_V1 # Optional, bool, enable wf withdrawal parity v1 (requires at least one of rotate_key_v2 / advance_l1_builder_v2 / advance_l2_builder_v2 to be enabled); default false
-    value: "false"
-
   - name: DOGEOS_WITHDRAWAL_REQUIRE_CHANGE_TRACKING # Optional, bool, whether to enforce change-tracking; default false
     value: "false"
 

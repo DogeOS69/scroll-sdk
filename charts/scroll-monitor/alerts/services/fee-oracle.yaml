@@ -53,6 +53,15 @@ groups:
     annotations:
       summary: Fee oracle value is limited by the configured blob fee spike cap.
       description: Review cap shortfall and Ethereum DA costs; sustained capping can under-recover publication costs.
+  - alert: FeeOracleBaseFeeCapped
+    expr: fee_oracle_ethereum_da_base_fee_spike_cap_exceeded == 1
+    for: 15m
+    labels:
+      severity: warning
+      service: fee-oracle
+    annotations:
+      summary: Fee oracle value is limited by the configured base fee spike cap.
+      description: Review cap shortfall and Ethereum DA costs; sustained capping can under-recover publication costs.
   - alert: FeeOracleNonceDrift
     expr: fee_oracle_live_pending_nonce_drift > 0
     for: 10m

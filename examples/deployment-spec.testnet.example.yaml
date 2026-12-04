@@ -10,7 +10,7 @@ version: "1.0"
 metadata:
   name: example-testnet
   environment: testnet
-  description: "beta.8 / rc.10 preparation with production Bridge initialization"
+  description: "beta.10 / rc.12 preparation with production Bridge initialization"
 
 # Pin the shared-ALB templates and minimal existing-NLB chart interface.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
@@ -271,17 +271,20 @@ genesis:
 images:
   services:
     # Reth is released separately from Core; keep all three roles on the
-    # same compatible rollup-node release.
-    l2Rpc: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    l2Sequencer: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    l2Bootnode: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.8}
-    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.8}
-    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.8}
-    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.8}
-    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.8}
+    # same compatible rollup-node release. tsuki-v0.14.3 (TsukiV2, codec v12)
+    # is the image Core v0.3.0-beta.10 pins for its e2e harness. Core qualifies
+    # it as a harness process/mock image only: real proving needs a separately
+    # qualified rollup-node image, which replaces these three pins.
+    l2Rpc: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
+    l2Sequencer: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
+    l2Bootnode: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
+    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.10@sha256:b49eab5569ca34f761ce99c1b24de7b600cb6162b6eb1b95acfcef8a9a061268}
+    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.10@sha256:1239bc52f6fd4d3901a0d9d00feb88ac00b4b96f143034f59304fca43c7ff8f5}
+    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.10@sha256:27e93c4cbbb0c41275659670688851fd10995b2650fbb42785cd545ef0a23c51}
+    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.10@sha256:e9e23c20aa6772dc14dbfd6dd7f6bac4b689fbab7acde721b3d0f4414c9480b3}
+    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.10@sha256:36ea95677cdbba935f264e31ee42ff93c42b6dcea6981c1fc05d1141ca7a5d4f}
     feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6}
-    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.8}
+    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.10@sha256:a6e04bfd8048e29240695a682e4c883d4bfc98fee17c72468414bbd624d06eb1}
 
 # Real proof materials are imported from release/Worker receipts after Bridge
 # context exists. Their hashes and public identities are tool-produced, never invented.
@@ -351,7 +354,7 @@ preparation:
   # Put external inputs in its sibling 'inputs' directory or use absolute paths.
   bridge:
     mode: production
-    image: dogeos69/bridge-genesis-tools@sha256:0d2d28be08cd44505a07fa822aa3f73ee00bde1fdac363ffc8891ec4a0160da8
+    image: dogeos69/bridge-genesis-tools@sha256:72310b85ad52ec47d6385591a0e26ea5e13cca13a325c46fe6b093dbe8bb6c70
     # Apply creates the funding input at the default path when payments are needed.
     production:
       # Apply creates/reuses the derived KMS alias and pins its public key.
@@ -359,7 +362,7 @@ preparation:
       sequencerKms: {action: create}
       # Existing key: sequencerKms: {action: reuse, keyId: alias/EXISTING_KEY}
       # The workload role defaults to the proofAws withdrawal role.
-      # beta.8 supports KMS for the sequencer only; fee wallet remains local.
+      # The spec selects KMS for the sequencer only; the fee wallet remains local.
       # Set DOGECOIN_FEE_WALLET_KEY in private deployment.env only.
       # Apply derives and pins the fee-wallet public key and funding address.
       recoveryPublicKeys:
@@ -377,7 +380,7 @@ preparation:
   proofRelease:
     # CLI retrieves the official manifest/checksum and freezes immutable image pins.
     # Requires the core release owner to publish this version's proof release.
-    version: v0.3.0-beta.8
+    version: v0.3.0-beta.10
   proofMaterials:
     mode: real
   # Explicitly request publication using the same pinned release manifest.

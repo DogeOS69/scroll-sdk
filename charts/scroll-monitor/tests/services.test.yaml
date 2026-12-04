@@ -1818,6 +1818,35 @@ tests:
   - expr: sum(ALERTS{alertname="FeeOracleBlobFeeCapped",alertstate="firing"})
     eval_time: 45m
     exp_samples: []
+- name: FeeOracleBaseFeeCapped fires
+  interval: 1m
+  input_series:
+  - series: fee_oracle_ethereum_da_base_fee_spike_cap_exceeded
+    values: 1x60
+  promql_expr_test:
+  - expr: sum(ALERTS{alertname="FeeOracleBaseFeeCapped",alertstate="firing"})
+    eval_time: 45m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+- name: FeeOracleBaseFeeCapped waits for its hold
+  interval: 1m
+  input_series:
+  - series: fee_oracle_ethereum_da_base_fee_spike_cap_exceeded
+    values: '0x30 1x10'
+  promql_expr_test:
+  - expr: sum(ALERTS{alertname="FeeOracleBaseFeeCapped",alertstate="firing"})
+    eval_time: 40m
+    exp_samples: []
+- name: FeeOracleBaseFeeCapped stays healthy
+  interval: 1m
+  input_series:
+  - series: fee_oracle_ethereum_da_base_fee_spike_cap_exceeded
+    values: '0x60'
+  promql_expr_test:
+  - expr: sum(ALERTS{alertname="FeeOracleBaseFeeCapped",alertstate="firing"})
+    eval_time: 45m
+    exp_samples: []
 - name: FeeOracleNonceDrift fires
   interval: 1m
   input_series:

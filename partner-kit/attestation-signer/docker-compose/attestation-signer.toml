@@ -16,9 +16,12 @@
 
 # Leave both rotation allowlists empty until an approved planned rotation. An
 # empty allowlist reports not_configured, approves no allowlisted target, and
-# does not block /ready. Under enforce, RotateKey can still sign the
-# self-funding input of a replay-verified rotation. Never add a target only to
-# make a rotation report serving.
+# does not block /ready. Under enforce with an empty allowlist, a RotateKey is
+# approved only for a new attestor whose single checked input is its own
+# funding input (replay shows it spending P2SH(new_key_hash), nLockTime 0). An
+# old attestor with one checked input is rejected rotation_target_not_allowed;
+# any other signer is rejected rotation_policy_not_configured. Never add a
+# target only to make a rotation report serving.
 # [rotation_policy]
 # allowed_next_bridge_script_hashes = ["0x<40-lowercase-hex>"]
 # allowed_next_sequencer_signers = ["0x<40-lowercase-hex>"]

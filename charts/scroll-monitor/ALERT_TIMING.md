@@ -315,6 +315,7 @@ Thresholds come from `deprecatingKeyDrainAlerts` (`drainMarginBlocks`, `retiredB
 | `FeeOracleRawSampleStale` | `10m` | `maxAgeSeconds: 300` |
 | `FeeOraclePriceFeedFailures` | `10m` | `window: 5m` |
 | `FeeOracleBlobFeeCapped` | `15m` | — |
+| `FeeOracleBaseFeeCapped` | `15m` | — |
 | `FeeOracleNonceDrift` | `10m` | — |
 | `FeeOracleUnsentRequests` | `15m` | — |
 | `FeeOracleTransactionsStuck` | `15m` | — |

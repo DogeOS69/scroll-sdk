@@ -8,7 +8,7 @@ global:
 image:
   repository: dogeos69/l1-interface
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:1239bc52f6fd4d3901a0d9d00feb88ac00b4b96f143034f59304fca43c7ff8f5
 
 command:
   - /usr/local/bin/l1_interface

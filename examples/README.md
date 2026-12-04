@@ -264,7 +264,8 @@ activate them. Check the generated genesis gas limit and the initialized
 **Node constants remain a separate release requirement:** D48 / E10 and a
 420,000 gwei cap are compiled into dogeos-reth
 ([dogeos-reth #19](https://github.com/DogeOS69/dogeos-reth/pull/19)) and need a
-rollup-node release that pins it (`v0.3.0-beta.2` or later). E10 is decided; D48
+rollup-node release that pins it (`v0.3.0-beta.2` or later; the examples select
+`tsuki-v0.14.3`, see [beta.10 image selection](core-beta10-images.md)). E10 is decided; D48
 and the cap are confirmed, awaiting devnet validation. `MAX_L2_BASE_FEE` is
 `420000000000000`, and `DOGEOS_MAXIMUM_BASE_FEE` re-exports it. D48 / E10 is a
 new Tsuki entry, `DOGEOS_BASE_FEE_PARAMS_TSUKI = BaseFeeParams::new(48, 10)`;
@@ -272,11 +273,11 @@ the Feynman entry keeps `BaseFeeParams::new(8, 2)`. Neither genesis input nor RP
 `--gpo.maxprice` changes these compiled constants. Do not change zk guest pins
 for this parameter update.
 
-The genesis `config.tsukiFeeParamsTime` field selects when D48 / E10 starts. A
-fresh mainnet omits it (or sets `null`), so the parameters activate with Tsuki.
-An existing network must set it to one coordinated future Unix timestamp on
-every validating node; omitting it reinterprets past post-Tsuki blocks with
-D48 / E10.
+From Core `v0.3.0-beta.10`, D48 / E10 applies from TsukiV2 (`config.tsukiV2Time`),
+and Core services refuse a genesis that still carries the retired
+`config.tsukiFeeParamsTime`. A fresh chain sets `"tsukiV2Time": 0` (the rc.12
+genesis template does); `scrollsdk` preflight reports a missing `tsukiV2Time`
+as a blocker and a non-zero one as a warning.
 
 For an existing network, apply the submitter's gas-per-chunk limit **before**
 raising the builder gas limit, and raise the builder gas limit only after the
@@ -302,9 +303,8 @@ policy comes from SDK templates rather than a second set of CLI defaults.
 
 ## Core release configuration
 
-The core service examples target **v0.3.0-beta.8**, except fee-oracle, which
-targets **v0.3.0-beta.10**. See the
-[beta.8 image update](core-beta8-images.md) and follow the
+The core service examples target **v0.3.0-beta.10**, pinned by digest. See the
+[beta.10 image selection](core-beta10-images.md) and follow the
 [beta.6 configuration checklist](core-beta6-configuration.md) for the signer
 format, independent S3 targets, binary approval pins and proof identities.
 Update the generated deployment configuration together with the images;
@@ -324,14 +324,15 @@ instructions describe beta.5 to beta.5a only.
 
 ## Contracts images
 
-Use the matching `dogeos69/scroll-stack-contracts` rc.10 images for the three
-contracts operations:
+Use the matching `dogeos69/scroll-stack-contracts` rc.12 images for the three
+contracts operations. rc.12 is the first release whose genesis template sets
+`"tsukiV2Time": 0`, which Core `v0.3.0-beta.10` requires:
 
 | Operation | Image tag |
 | --- | --- |
-| Generate L2 genesis and configuration | `gen-configs-dogeos-v0.3.0-rc.10` |
-| Deploy contracts using `values/contracts-production.yaml` | `deploy-dogeos-v0.3.0-rc.10` |
-| Verify contracts | `verify-dogeos-v0.3.0-rc.10` |
+| Generate L2 genesis and configuration | `gen-configs-dogeos-v0.3.0-rc.12` |
+| Deploy contracts using `values/contracts-production.yaml` | `deploy-dogeos-v0.3.0-rc.12` |
+| Verify contracts | `verify-dogeos-v0.3.0-rc.12` |
 
 The deployment example pins `image.tag`. Use matching generation, deployment
 and verification image versions for the same contracts release.

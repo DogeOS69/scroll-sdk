@@ -5,7 +5,7 @@ eagerMaterializer:
   config: ""
 image:
   repository: dogeos69/eager-materializer
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:2271464d27fdb2287847bc400b6de373886b1d8c7b1f30071abdadef42af1753
 persistence:
   data:
     size: 5Gi
