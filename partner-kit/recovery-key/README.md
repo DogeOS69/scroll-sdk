@@ -48,8 +48,8 @@ key matches the one you handed over. It does not sign a recovery transaction.
 
 Collect one public file from each independent custodian. Confirm all three use
 the intended network and contain distinct public keys. Copy their `publicKey`
-values into `preparation.bridge.production.recoveryPublicKeys` in the agreed
-order, keeping `bridge.thresholds.recovery: 2` for this 2-of-3 policy.
+values into `bridge.recovery.publicKeys` in the agreed order, keeping
+`bridge.recovery.threshold: 2` for this 2-of-3 policy.
 
 Do not ask one operator to generate all three keys for the custodians. Before
 production use, agree on the custody mechanism and validate that it can sign the

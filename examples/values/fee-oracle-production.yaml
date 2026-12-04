@@ -98,7 +98,9 @@ configMaps:
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__PRICES__MIN_SOURCE_QUORUM: "2"
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__PRICES__MAX_QUOTE_AGE_SECONDS: "60"
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__ADVANCE_L2_ACCOUNTING__ENABLED: "false"
-      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ORACLE_VALUE_WINDOW_SECONDS: "300"
+      # 3 hours, as in Core's example: a median ignores spikes shorter than half
+      # its window, so the published fee follows sustained moves only.
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ORACLE_VALUE_WINDOW_SECONDS: "10800"
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ORACLE_VALUE_STAT: median
       # Unset by default; required only for conservative_percentile (1..=100).
       # Must remain absent with the median policy above. Example only: 90 selects

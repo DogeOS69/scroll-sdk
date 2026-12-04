@@ -31,8 +31,17 @@ automatically; tracked public templates/scripts do not block it.
 Only a private output file that is already tracked needs to be untracked first.
 Review your own TOML before any commit: ignore rules do not hide tracked files.
 
-The supplied `.env.example` pins the official beta.8 image and its matching
-binary identity. If your bridge uses another approved release, copy it to
+The supplied `.env.example` pins the official Core `v0.3.0-beta.10` image and
+its matching binary identity (release `0.3.0`, commit
+`9f5a109c04d3c0239f6b7b28346819f7c92573a0`, signing policy `1`).
+
+**Dogecoin mainnet signers use `dogeos69/attestation-signer-mainnet`** (Core
+#1891). It is built from the same commit with the same pins but without the
+`testnet-observe` feature, and is published with version tags only. Use the
+commented mainnet `SIGNER_IMAGE` digest in `.env.example`; keep the other three
+pins. The default `attestation-signer` image is for testnet and regtest.
+
+If your bridge uses another approved release, copy it to
 `.env`, fill `COMPOSE_PROJECT_NAME`, and update all four `SIGNER_*` image/pin
 fields as directed by the release owner **before initialization**. These are
 not secrets. Do not substitute an arbitrary image or proof release.
@@ -225,8 +234,32 @@ for each:
 | `advance_l2_policy.l2_sources` | Exact DogeOS L2 state-root verification | Your trusted providers for this specific L2 deployment |
 
 Each set in `enforce` requires `posture = "quorum"`,
-`required_agreement >= 2`, and at least two independent trust domains. Two URLs
-for the same backend are not independent. Ethereum here must match the DA
+`required_agreement >= 2`, and at least two independent trust domains (at most
+eight sources). From Core `v0.3.0-beta.10` the signer also refuses to start when:
+
+- `required_agreement` is not a strict majority of the set's sources (Core
+  #1812): 2-of-2 and 2-of-3 work, 2-of-4 does not, because two disjoint halves
+  could each reach agreement.
+- Two sources in one set use the same RPC host (Core #1793). Hosts are compared
+  case-insensitively, ignoring scheme, port, path and a trailing dot. This only
+  catches the obvious mistake: two hostnames of one provider are still not
+  independent.
+
+`./signer.sh start` checks these rules before starting the container. Two URLs
+for the same backend are not independent.
+
+L2 sources default to `rollup_node = true` (Core #1732). Those sources also
+confirm the relayed-deposit frontier, so each one must serve the rollup node's
+`rollupNode` RPC namespace (`rollupNode_getL1MessageByKey`, on by default with
+`--rpc.rollup-node`) and keep the transaction-hash index (a full or archive
+node, not `--minimal`); a proxy in front of it must allow
+`rollupNode_getL1MessageByKey` and `eth_getTransactionByHash`. Set
+`rollup_node = false` on a plain execution RPC: it then counts toward the
+endpoint quorum only. `[advance_l2_policy] l2_frontier_required_agreement`
+(default 1) frontier confirmations are required, and startup refuses a value
+above the number of `rollup_node` sources. L2 sources must also serve state at
+the AdvanceL2 endpoint block, which can trail the tip by the DA and proving
+delay: use archive nodes or keep enough state history. Ethereum here must match the DA
 network, unlike a Fee Oracle's optional mainnet price source. A container's
 `localhost` refers to that container, not the host or another machine.
 
@@ -243,6 +276,8 @@ JSON or conversion is needed. Remove these old env overrides if migrating:
 - `ATTESTATION_SIGNER_ADVANCE_L1_TERMINAL_ANCHOR_SOURCE_SET_JSON`
 - `ATTESTATION_SIGNER_ADVANCE_L2_ETHEREUM_SOURCE_SET_JSON`
 - `ATTESTATION_SIGNER_ADVANCE_L2_L2_SOURCE_SET_JSON`
+- `ATTESTATION_SIGNER_ADVANCE_L2_L2_FRONTIER_REQUIRED_AGREEMENT` (set
+  `l2_frontier_required_agreement` in the TOML instead)
 
 `start` checks the resolved Compose environment and refuses these overrides,
 even empty ones, because core would otherwise ignore the corresponding TOML.
@@ -252,10 +287,14 @@ deployment kit must not replace these trust decisions.
 
 Leave `allowed_next_bridge_script_hashes` and `allowed_next_sequencer_signers`
 empty until an approved planned rotation. An empty allowlist reports
-`not_configured`, approves no allowlisted target, and does not block `/ready`;
-RotateKey can still sign the self-funding input of a replay-verified rotation. Add a
-target only for an approved planned rotation, never just to make a rotation
-report serving.
+`not_configured`, approves no allowlisted target, and does not block `/ready`.
+Under `enforce` with an empty allowlist, a RotateKey is approved only by
+self-funding: a **new** attestor whose single checked input is its own funding
+input (the replayed witness shows it spending `P2SH(new_key_hash)`, nLockTime
+0). An old attestor with one checked input is rejected
+`rotation_target_not_allowed`; any other signer keeps
+`rotation_policy_not_configured`. Add a target only for an approved planned
+rotation, never just to make a rotation report serving.
 
 ## 5. Start and check
 
@@ -303,7 +342,7 @@ signer's directory, check the rotation export the bridge operator sends you:
 
 It re-verifies the active kit, then runs the signer image's `inspect-rotation`
 offline with only the kit's network and protocol context; your keys, TOML and AWS files are not
-passed to it. The beta.8 image pinned in `.env.example` includes this subcommand.
+passed to it. Both beta.10 images in `.env.example` include this subcommand.
 It prints the decoded old/new sets, the grace and the exact `allowed_next_bridge_script_hashes` line. After
 your team's review, add that line to `attestation-signer.toml` and restart with
 `./signer.sh start`, one signer at a time. The new signers are set up as new

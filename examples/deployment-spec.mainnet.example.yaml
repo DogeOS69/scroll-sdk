@@ -10,17 +10,17 @@ version: "1.0"
 metadata:
   name: example-mainnet
   environment: mainnet
-  description: "beta.8 / rc.10 preparation with production Bridge initialization"
+  description: "beta.10 / rc.12 preparation with production Bridge initialization"
 
 # Pin the shared-ALB templates and minimal existing-NLB chart interface.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
-# Includes Core beta.8 defaults and the Blockscout metrics-policy correction.
+# Bump to an SDK commit with the Core beta.10 defaults before planning.
 templates:
   sdkRevision: 41334952f2185b2dc1d324f68d3838be3e8cfaf6
 
-# Reference existing infrastructure; this spec does not create a cluster.
-# Apply creates AWS KMS keys and IAM/IRSA resources for the service signing identities:
-# eth-da-submitter, fee-oracle and both sequencers. P2P nodekeys remain local.
+# Reference existing infrastructure; this spec does not create a cluster, KMS
+# keys, IAM roles or buckets. Prepare those with your infrastructure templates and
+# reference them here; setup aws reads and pins them. P2P nodekeys remain local.
 infrastructure:
   provider: aws
   kubeContext: REPLACE_WITH_EKS_CONTEXT
@@ -62,6 +62,18 @@ infrastructure:
           endpoint: proof
           targetGroupArn: REPLACE_WITH_PROOF_TARGET_GROUP_ARN
           serviceRef: {name: proof-coordinator, port: 7788}
+    # Existing same-account workload roles; render binds each ServiceAccount to
+    # its role. They must already allow the KMS signing, S3 and Secret access
+    # the workload needs. The CLI derives no role name and grants nothing.
+    roles:
+      ethDaSubmitter: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
+      feeOracle: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_FEE_ORACLE_ROLE
+      sequencers:
+        0: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_0_ROLE
+        1: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_1_ROLE
+      proofCoordinator: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
+      # Also signs with the Bridge sequencer KMS key below.
+      withdrawalProcessor: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
   namespace: default
   sequencerCount: 2
   bootnodeCount: 2
@@ -96,16 +108,18 @@ accounts:
   # deployer:
   #   privateKey: "$ENV:DEPLOYER_PRIVATE_KEY"
 
+# AWS KMS signers are prepared outside the CLI: select each existing key by ARN,
+# key ID or alias. setup aws pins the resolved key ARN and public key.
 identities:
-  ethDaSubmitter: {action: create, backend: aws_kms}
-  feeOracle: {action: create, backend: aws_kms}
+  ethDaSubmitter: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_ETH_DA_SUBMITTER_KMS_KEY}}
+  feeOracle: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_FEE_ORACLE_KMS_KEY}}
   sequencers:
     - index: 0
       nodekey: {action: create}
-      signer: {action: create, backend: aws_kms}
+      signer: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_SEQUENCER_0_KMS_KEY}}
     - index: 1
       nodekey: {action: create}
-      signer: {action: create, backend: aws_kms}
+      signer: {action: reuse, backend: aws_kms, kms: {keyId: alias/REPLACE_WITH_SEQUENCER_1_KMS_KEY}}
   bootnodes:
     - index: 0
       nodekey: {action: create}
@@ -173,27 +187,32 @@ proofArtifacts:
 # Public identities approved in Governance. Copy both keys from the same signer
 # record; never include private keys. Names are stable IDs, not team display names.
 # The network is inherited from dogecoin.network; no descriptor files are needed.
-attestationSigners:
-  - name: partner-a
-    attestationPubkey: REPLACE_WITH_PARTNER_A_ATTESTATION_PUBLIC_KEY
-    transportPubkey: REPLACE_WITH_PARTNER_A_TRANSPORT_PUBLIC_KEY
-  - name: partner-b
-    attestationPubkey: REPLACE_WITH_PARTNER_B_ATTESTATION_PUBLIC_KEY
-    transportPubkey: REPLACE_WITH_PARTNER_B_TRANSPORT_PUBLIC_KEY
-  - name: partner-c
-    attestationPubkey: REPLACE_WITH_PARTNER_C_ATTESTATION_PUBLIC_KEY
-    transportPubkey: REPLACE_WITH_PARTNER_C_TRANSPORT_PUBLIC_KEY
-
 bridge:
-  # Independent 2-of-3 cohorts for attestation and recovery.
-  thresholds: {attestation: 2, recovery: 2}
-  keyCounts: {attestation: 3, recovery: 3}
-  initialAttestationKeyset:
-    signerIds: [partner-a, partner-b, partner-c]
+  # Independent 2-of-3 cohorts for attestation and recovery; counts derive
+  # from the list lengths.
+  attestation:
+    # Initial members in Bridge public-key order, from approved Governance records.
+    signers:
+    - name: partner-a
+      attestationPubkey: REPLACE_WITH_PARTNER_A_ATTESTATION_PUBLIC_KEY
+      transportPubkey: REPLACE_WITH_PARTNER_A_TRANSPORT_PUBLIC_KEY
+    - name: partner-b
+      attestationPubkey: REPLACE_WITH_PARTNER_B_ATTESTATION_PUBLIC_KEY
+      transportPubkey: REPLACE_WITH_PARTNER_B_TRANSPORT_PUBLIC_KEY
+    - name: partner-c
+      attestationPubkey: REPLACE_WITH_PARTNER_C_ATTESTATION_PUBLIC_KEY
+      transportPubkey: REPLACE_WITH_PARTNER_C_TRANSPORT_PUBLIC_KEY
     threshold: 2
-  # REQUIRED: replace 100 with a reviewed future Dogecoin block height (<500000000).
-  # The production planner intentionally rejects this unfilled placeholder.
-  timelock: 100
+  recovery:
+    # Compressed public keys, in multisig order; see deployment-spec.md.
+    publicKeys:
+      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_1
+      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_2
+      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_3
+    threshold: 2
+    # REQUIRED: replace 100 with a reviewed future Dogecoin block height (<500000000).
+    # The production planner intentionally rejects this unfilled placeholder.
+    timelock: 100
   feeRateSatsPerKvb: 1000000
   targetAmountsSats:
     sequencer: 42069000  # Exactly 0.42069 DOGE; initial sequencer payment must be vout 0.
@@ -209,8 +228,6 @@ bridge:
   # the contract owner and the Dogecoin fee-vault withdrawal recipient below.
   feeRecipient: "$ENV:L2_BRIDGE_FEE_RECIPIENT_ADDRESS"
   # No seedString: production mode does not derive wallet or recovery keys.
-
-signing:
   cubesigner:
     # Mainnet forbids transport_only. Complete policy publication, Council approval
     # and attachment. setup proof-materials writes a receipts.json input and waits
@@ -272,17 +289,23 @@ genesis:
 images:
   services:
     # Reth is released separately from Core; keep all three roles on the
-    # same compatible rollup-node release.
-    l2Rpc: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    l2Sequencer: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    l2Bootnode: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.2}
-    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.8}
-    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.8}
-    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.8}
-    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.8}
-    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.8}
+    # same compatible rollup-node release. Mainnet needs a rollup-node image
+    # qualified for real proving (TsukiV2, codec v12), pinned by digest
+    # (`<tag>@sha256:<digest>`). The testnet example's tsuki-v0.14.3 is the
+    # image Core v0.3.0-beta.10 pins for its e2e harness and is qualified for
+    # harness process/mock runs only, so it is not a mainnet default.
+    # setup plan (and setup generate-from-spec) refuse these placeholders; they
+    # do not check that the replacement is digest-pinned.
+    l2Rpc: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
+    l2Sequencer: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
+    l2Bootnode: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
+    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.10@sha256:b49eab5569ca34f761ce99c1b24de7b600cb6162b6eb1b95acfcef8a9a061268}
+    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.10@sha256:1239bc52f6fd4d3901a0d9d00feb88ac00b4b96f143034f59304fca43c7ff8f5}
+    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.10@sha256:27e93c4cbbb0c41275659670688851fd10995b2650fbb42785cd545ef0a23c51}
+    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.10@sha256:e9e23c20aa6772dc14dbfd6dd7f6bac4b689fbab7acde721b3d0f4414c9480b3}
+    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.10@sha256:36ea95677cdbba935f264e31ee42ff93c42b6dcea6981c1fc05d1141ca7a5d4f}
     feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6}
-    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.8}
+    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.10@sha256:a6e04bfd8048e29240695a682e4c883d4bfc98fee17c72468414bbd624d06eb1}
 
 # Real proof materials are imported from release/Worker receipts after Bridge
 # context exists. Their hashes and public identities are tool-produced, never invented.
@@ -313,25 +336,34 @@ proofTopology:
       chunkWitnessSource: rpc
       chunkWitnessRpcUrl: http://l2-rpc:8545
 
-# For Core-managed long-running capacity, replace proofWorkers with the
-# fragment in capacity-manager-spec.example.yaml (see capacity-manager.md).
-# Declares capacity only; setup apply does not rent GPUs during preparation.
-# After installing the coordinator/controller, run setup proof-workers plan/apply.
-proofWorkers:
-  backend: vastai
-  count: 1
-  gpu: RTX3090                  # sm_86; must match the checked release image.
-  cpu: 8
-  memoryGb: 64
-  diskGb: 200
+# Core capacity-manager owns the external real Workers; see capacity-manager.md
+# and capacity-manager-spec.example.yaml for the AWS and GCP alternatives.
+# setup apply declares capacity only and rents no GPU during preparation;
+# make install-capacity-manager prepares the empty fleet before the manager.
+capacityManager:
+  image:
+    repository: dogeos69/capacity-manager
+    # dogeos69/capacity-manager:v0.3.0-beta.10 (Core 9f5a109c)
+    digest: sha256:383979e4e1e34395bc01185191130d97d7cb43cf8a6fea204747ebd2ed2e5e0c
+  provider: vastai
+  gpu: RTX3090                  # sm_86; must match the checked release Worker image.
+  # preparation.dstack derives its project from this name.
+  project: dogeos-vast-provers
+  fleets: [dogeos-vast-rtx3090]
+  fleet:
+    action: create              # reuse checks an existing matching fleet without modifying it
+    cpus: 8
+    memoryGiB: 64
+    diskSizeGiB: 200
+    idleDurationSeconds: 300
   regions: [us-texas, us-colorado, us-washington]
-  minReliability: 0.95
-  maxPricePerHourUsd: 0.80      # Per-instance ceiling, not a market quotation.
-  rentalBudgetUsd: 3           # 2h + startup/drain/idle/polling envelope: $2.27.
-  maxDurationHours: 2          # Operator-selected hours; no CLI policy upper limit.
-  startupTimeoutMinutes: 30
-  stopTimeoutMinutes: 13       # Covers the compiler's 12-minute proof drain.
-  idleTimeoutMinutes: 5
+  minWorkers: 0
+  maxWorkers: 1
+  targetDrainSeconds: 600
+  scaleDownTtlSeconds: 300
+  # Policy limits, not market quotations or total-invoice guarantees.
+  maxPricePerHourUsd: 0.80
+  maxHourlyCostUsd: 0.80
 
 dstackController:
   enabled: true
@@ -353,21 +385,16 @@ preparation:
   # Put external inputs in its sibling 'inputs' directory or use absolute paths.
   bridge:
     mode: production
-    image: dogeos69/bridge-genesis-tools@sha256:0d2d28be08cd44505a07fa822aa3f73ee00bde1fdac363ffc8891ec4a0160da8
+    image: dogeos69/bridge-genesis-tools@sha256:72310b85ad52ec47d6385591a0e26ea5e13cca13a325c46fe6b093dbe8bb6c70
     # Apply creates the funding input at the default path when payments are needed.
     production:
-      # Apply creates/reuses the derived KMS alias and pins its public key.
-      # This is separate from the L2 Reth sequencer KMS keys.
-      sequencerKms: {action: create}
-      # Existing key: sequencerKms: {action: reuse, keyId: alias/EXISTING_KEY}
-      # The workload role defaults to the proofAws withdrawal role.
-      # beta.8 supports KMS for the sequencer only; fee wallet remains local.
+      # Existing KMS key for the Dogecoin Bridge sequencer, separate from the L2
+      # Reth sequencer keys. setup aws pins its ARN and public key; the
+      # withdrawal-processor role above must allow signing with it.
+      sequencerKms: {action: reuse, keyId: alias/REPLACE_WITH_BRIDGE_SEQUENCER_KMS_KEY}
+      # The spec selects KMS for the sequencer only; the fee wallet remains local.
       # Set DOGECOIN_FEE_WALLET_KEY in private deployment.env only.
       # Apply derives and pins the fee-wallet public key and funding address.
-      recoveryPublicKeys:
-        - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_1
-        - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_2
-        - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_3
       ethereumAnchor:
         # Apply queries the finalized Ethereum block once and records the exact
         # hash/height with transactionIndex 0. Resumes reuse the saved boundary.
@@ -379,24 +406,23 @@ preparation:
   proofRelease:
     # CLI retrieves the official manifest/checksum and freezes immutable image pins.
     # Requires the core release owner to publish this version's proof release.
-    version: v0.3.0-beta.8
+    version: v0.3.0-beta.10
   proofMaterials:
     mode: real
   # Explicitly request publication using the same pinned release manifest.
   proofPublication: {}
-  # Apply creates/reconciles the proof bucket, workload IAM/IRSA roles and token
-  # secret, then generates .data/proof-aws.json. No ARN or receipt transcription.
+  # Existing proof bucket (proofArtifacts.s3) and proof token Secret: setup aws
+  # reads their metadata and writes .data/proof-aws.json. The bucket's public
+  # read access for external signers and Workers is configured outside the CLI;
+  # use existing-gateway with publicEndpointUrl for a gateway or CDN origin.
+  # Optional secretName selects a nonstandard existing Secret.
   proofAws:
-    action: create
-    publicReadMode: direct-s3
-  # Create the separate raw-blob bucket and grant the DA submitter write access
-  # to it and to segmentation sidecars in the resolved proof bucket.
-  # Public blob GET supports external signers; anonymous writes stay denied.
-  archive: {action: create, publicRead: true}
-  # To reuse resources without changing them: action: reuse with
-  # publicReadMode: existing-public-s3 (or existing-gateway + publicEndpointUrl).
-  # Optional coordinatorRoleName, withdrawalRoleName and secretName select
-  # nonstandard existing resource names; otherwise names derive from alias/cluster.
+    action: reuse
+    publicReadMode: existing-public-s3
+  # Existing raw-blob bucket (ethereumDa.blobArchive.s3): setup aws reads its
+  # region and changes nothing. Its policy (DA submitter writes, public blob
+  # reads for external signers, no anonymous writes) is configured outside the CLI.
+  archive: {action: configure}
   # Apply writes the signer deployment kit, then waits until its publication is
   # recorded before the final enforcing check.
   # No Secret upload or paid Worker launch is selected.

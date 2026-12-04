@@ -1,12 +1,12 @@
-# Merge this section into deployment-spec.yaml and REMOVE proofWorkers.
+# Merge this section into deployment-spec.yaml, replacing its capacityManager.
 # The normal setup plan/apply prepares configuration; it does not rent GPUs.
 # Imported dstack server configuration creates this project/backend.
 # make install-capacity-manager prepares the empty fleet before installing the manager.
 capacityManager:
   image:
     repository: dogeos69/capacity-manager
-    # dogeos69/capacity-manager:v0.3.0-beta.8 (Core a0bc76bb)
-    digest: sha256:c7eb7beb5a4425db3e9f9a80218bd1ac460eebf27ac08f1191f69e4f843e0036
+    # dogeos69/capacity-manager:v0.3.0-beta.10 (Core 9f5a109c)
+    digest: sha256:383979e4e1e34395bc01185191130d97d7cb43cf8a6fea204747ebd2ed2e5e0c
   provider: aws
   gpu: L4
   project: dogeos-aws-provers
@@ -71,8 +71,8 @@ preparation:
 # Set capacityManager.provider/gpu/regions/instanceTypes to the GCP alternative above.
 
 # Optional automatic AWS -> Vast fallback (Core #1612, chart 0.1.5+).
-# First replace capacityManager.image with a published digest containing Core #1612;
-# the beta.8 example above does not support fallback. Both GPU architectures must
+# The beta.10 image above contains Core #1612; an older manager image does not
+# support fallback. Both GPU architectures must
 # be present in the checked worker image. Merge under capacityManager:
 #   fallback:
 #     provider: vastai

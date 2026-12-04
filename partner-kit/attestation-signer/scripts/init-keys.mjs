@@ -131,7 +131,7 @@ function initialize(out, name, network, pins, kms) {
       '# Approved signer binary. Review these pins together with the runtime image.',
       ...Object.entries(pins ?? {
         ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION: '0.3.0',
-        ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT: 'a0bc76bbdc85e1600c257768c417f2ea14981957',
+        ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT: '9f5a109c04d3c0239f6b7b28346819f7c92573a0',
         ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION: '1',
       }).map(([field, value]) => `${field}=${value}`),
       '',

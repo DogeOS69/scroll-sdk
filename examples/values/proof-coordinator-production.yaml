@@ -17,7 +17,7 @@ proofCoordinator:
 image:
   repository: dogeos69/proof-coordinator
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:e9e23c20aa6772dc14dbfd6dd7f6bac4b689fbab7acde721b3d0f4414c9480b3
 
 # Application process and arguments are deployment policy. Keep them in the
 # production values rather than introducing a chart revision for this rollout.

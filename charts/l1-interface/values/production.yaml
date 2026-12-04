@@ -112,7 +112,6 @@ configMaps:
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__START_HEIGHT: "0" # [REQUIRED] Index start height (u64)
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__CONFIRMATIONS: "6" # [REQUIRED] Confirmation depth (u32); confirmations required to consider a block finalized
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__INDEX_UTXOS: "false" # Whether to index UTXOs (true/false)
-      DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__INDEX_WITHDRAWALS: "false" # Whether to index withdrawals (true/false)
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__INDEX_DEPOSITS: "false" # Whether to index deposits (true/false)
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__POLL_INTERVAL_MS: "10000" # Dogecoin node poll interval (milliseconds, u64)
       DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__BRIDGE_ADDRESS: "<TODO>" # Bridge contract address (Dogecoin address), optional
@@ -120,51 +119,13 @@ configMaps:
       #DOGEOS_L1_INTERFACE_DOGECOIN_INDEXER__SEQUENCER_ADDRESS: "<TODO>" # Sequencer address, optional
 
       # -----------------------------------------------------------------------------
-      # [legacy celestia_indexer] - inert in Ethereum DA mode
-      # -----------------------------------------------------------------------------
-      # Ethereum DA sidecar fetching is not wired through a stable l1-interface
-      # environment variable yet. Keep the legacy Celestia indexer on-demand so
-      # it does not require a Celestia node in Ethereum DA deployments.
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__DA_RPC_URL: "http://127.0.0.1:26658" # Legal placeholder; unused while discovery_mode is on_demand.
-      #DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__TENDERMINT_RPC_URL: ""
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__NAMESPACE_ID: '"00000000000000000000"' # Legal placeholder; unused while discovery_mode is on_demand. Numeric-looking strings need inner TOML quotes.
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__START_BLOCK: "0"
-      #DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__SIGNER_ADDRESS: ""
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__CONFIRMATIONS: "3"
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__POLL_INTERVAL_MS: "10000"
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__STORE_RAW_BLOB_DATA: "true"
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__BLOB_ARTIFACT_COMPRESSION: "zstd" # Blob artifact compression strategy, enum: none / zstd
-      #DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__GENESIS_BLOB_COMMITMENT: "" # Not used. Genesis blob commitment string, defaults to empty string
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__DISCOVERY_MODE: "on_demand" # Keep legacy indexer inert in Ethereum DA mode.
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__VALIDATE_SIGNER_WITH_TENDERMINT: "false" # Whether to validate signer via Tendermint (true/false); only in NamespaceScan mode
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__USE_FULFILLMENT_DRIVEN_HISTORICAL_SYNC: "false" # Whether to enable fulfillment-driven historical sync optimization (true/false)
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__WORKERS: "4" # Blob processing worker count (usize)
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__BATCH_SIZE: "100" # Processing batch size (usize)
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__BLOB_GET_ALL_FALLBACK_URL: "http://127.0.0.1:26657" # Legal placeholder; unused while discovery_mode is on_demand.
-      DOGEOS_L1_INTERFACE_CELESTIA_INDEXER__BLOB_GET_ALL_FALLBACK_TOKEN: '"unused"' # Optional token placeholder; numeric-looking strings need inner TOML quotes.
-
-      # -----------------------------------------------------------------------------
       # [replay_read] - Replay read (required for public RPC)
       # -----------------------------------------------------------------------------
       DOGEOS_L1_INTERFACE_REPLAY_READ__ENABLED: "true" # Required for public RPC startup
       DOGEOS_L1_INTERFACE_REPLAY_READ__SQLITE_PATH: "/data/replay.sqlite" # Context-bound replay SQLite database; the file must exist
-      #DOGEOS_L1_INTERFACE_REPLAY_READ__FULFILLED_WITHDRAWALS_DB_PATH: "<TODO>"                    # Fulfilled-withdrawals database path, optional
       DOGEOS_L1_INTERFACE_REPLAY_READ__REQUIRE_FULL_VALIDATION: "false" # Whether to require full replay validation (true/false)
       DOGEOS_L1_INTERFACE_REPLAY_READ__PROTOCOL_CONTEXT_JSON: "/app/protocol_context.json" # Canonical protocol identity and opening authority; required for public RPC
       #DOGEOS_L1_INTERFACE_REPLAY_READ__L2_BOOTSTRAP_NEXT_STARTING_BLOCK_HEIGHT: "<TODO>"         # L2 bootstrap next-segment start block height (u64), optional; if set must be > 1
-
-      # -----------------------------------------------------------------------------
-      # [blob_artifact_pruning] - Blob artifact lifecycle pruning
-      # -----------------------------------------------------------------------------
-      DOGEOS_L1_INTERFACE_BLOB_ARTIFACT_PRUNING__ENABLED: "false" # Whether to enable pruning (true/false)
-      #DOGEOS_L1_INTERFACE_BLOB_ARTIFACT_PRUNING__ARTIFACT_ROOT: "<TODO>"                         # Artifact storage root directory path; must be set explicitly when enabled: true (does not accept the database_url-derived default)
-
-      # -----------------------------------------------------------------------------
-      # [blob_archive] - Remote blob archive client (orthogonal to pruning)
-      # -----------------------------------------------------------------------------
-      #DOGEOS_L1_INTERFACE_BLOB_ARCHIVE__URL: "<TODO>" # HTTP base URL of celestia_blob_archive_service (http/https), optional; if unset, the archive fallback is disabled
-      #DOGEOS_L1_INTERFACE_BLOB_ARCHIVE__API_KEY: "<TODO>" # Archive service API key, sent as the X-Api-Key header; when set, url must also be set
-      #DOGEOS_L1_INTERFACE_BLOB_ARCHIVE__TIMEOUT_SECS: "30" # Request timeout (seconds, u64); must be > 0 when url is set
 
 # External Secrets configuration for production
 externalSecrets:

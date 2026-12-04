@@ -243,3 +243,41 @@ class RuntimeTests(unittest.TestCase):
         (self.root / 'operator.env').write_text('LEGACY=PRIVATE_VALUE_SENTINEL')
         with self.assertRaisesRegex(ValueError, 'legacy operator.env'):
             runtime.validate_rpc_config(self.root)
+
+    def test_rpc_sets_follow_core_quorum_host_and_frontier_rules(self):
+        config = self.root / 'attestation-signer.toml'
+        valid = (Path(__file__).parents[1] / 'attestation-signer.toml').read_text().replace('.example.invalid', '.test')
+        (self.root / 'operator.env').unlink()
+        third = '''
+[[advance_l2_policy.ethereum_sources.sources]]
+trust_domain_id = "ethereum-provider-c"
+rpc_url = "https://ethereum-c.test"
+timeout_ms = 10000
+'''
+        l2_section = '[advance_l2_policy.l2_sources]'
+
+        def check(text):
+            config.write_text(text)
+            config.chmod(0o600)
+            runtime.validate_rpc_config(self.root)
+
+        check(valid)
+        # 2-of-3 is a strict majority; 2-of-4 is not (Core #1812).
+        check(valid.replace(l2_section, third + '\n' + l2_section))
+        fourth = third.replace('provider-c', 'provider-d').replace('ethereum-c', 'ethereum-d')
+        with self.assertRaisesRegex(ValueError, 'ethereum_sources must be a strict majority of its 4 sources'):
+            check(valid.replace(l2_section, third + fourth + '\n' + l2_section))
+        # One host behind two entries is refused whatever the case, port, path or trailing dot (Core #1793).
+        shared = valid.replace('https://l2-b.test', 'http://L2-A.test.:8545/rpc')
+        with self.assertRaisesRegex(ValueError, 'l2_sources sources l2-provider-a and l2-provider-b use the same RPC host'):
+            check(shared)
+        # The deposit frontier needs enough rollup_node sources (default true, threshold 1).
+        no_rollup = valid.replace('rpc_url = "https://l2-a.test"', 'rpc_url = "https://l2-a.test"\nrollup_node = false').replace('rpc_url = "https://l2-b.test"', 'rpc_url = "https://l2-b.test"\nrollup_node = false')
+        with self.assertRaisesRegex(ValueError, 'l2_frontier_required_agreement = 1 needs at least that many l2_sources with rollup_node = true \\(found 0\\)'):
+            check(no_rollup)
+        one_rollup = valid.replace('rpc_url = "https://l2-b.test"', 'rpc_url = "https://l2-b.test"\nrollup_node = false')
+        check(one_rollup)
+        frontier_two = one_rollup.replace('[advance_l2_policy.ethereum_sources]', '[advance_l2_policy]\nl2_frontier_required_agreement = 2\n\n[advance_l2_policy.ethereum_sources]')
+        with self.assertRaisesRegex(ValueError, 'found 1'):
+            check(frontier_two)
+        check(frontier_two.replace('rollup_node = false', 'rollup_node = true'))

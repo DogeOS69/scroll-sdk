@@ -7,7 +7,7 @@ global:
 image:
   repository: "dogeos69/dogeos-bridge-history"
   pullPolicy: "IfNotPresent"
-  tag: "TODO_TAG_TO_REPLACE"
+  tag: "v0.3.0-beta.10@sha256:7481299b03843bc67f755e0343d521cb9c56820bfd7c85e592e199dd60f03848"
 
 command:
   - /usr/local/bin/dogeos-bridge-history

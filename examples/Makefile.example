@@ -13,7 +13,7 @@ DSTACK_CONTROLLER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/dstack-control
 DSTACK_CONTROLLER_CHART_VERSION ?= 0.1.7
 DSTACK_CONTROLLER_VALUES ?= values/dstack-controller-production.yaml
 SCROLL_MONITOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/scroll-monitor
-SCROLL_MONITOR_CHART_VERSION ?= 0.1.68-dogeos
+SCROLL_MONITOR_CHART_VERSION ?= 0.1.69-dogeos
 # prep-charts emits this overlay separately from the base monitor values.
 # Keep applying it on subsequent monitor upgrades.
 SCROLL_MONITOR_DSTACK_VALUES ?= $(wildcard values/scroll-monitor-dstack.yaml)
@@ -21,11 +21,11 @@ SCROLL_MONITOR_DSTACK_ARGS = $(if $(strip $(SCROLL_MONITOR_DSTACK_VALUES)),--val
 EAGER_MATERIALIZER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/eager-materializer
 EAGER_MATERIALIZER_CHART_VERSION ?= 0.1.1
 ETH_DA_SUBMITTER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/eth-da-submitter
-ETH_DA_SUBMITTER_CHART_VERSION ?= 0.1.4
+ETH_DA_SUBMITTER_CHART_VERSION ?= 0.1.5
 PROOF_COORDINATOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/proof-coordinator
 PROOF_COORDINATOR_CHART_VERSION ?= 0.3.7
 WITHDRAWAL_PROCESSOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/withdrawal-processor
-WITHDRAWAL_PROCESSOR_CHART_VERSION ?= 0.1.28
+WITHDRAWAL_PROCESSOR_CHART_VERSION ?= 0.1.29
 PREINSTALLS_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/preinstalls-deployer
 PREINSTALLS_CHART_VERSION ?= 0.1.3-dogeos
 PREINSTALLS_TIMEOUT ?= 20m
@@ -76,7 +76,7 @@ prepare:
 
 install-l1-interface:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i l1-interface oci://ghcr.io/dogeos69/scroll-sdk/helm/l1-interface -n "$(NAMESPACE)" \
-		--version=0.0.22 \
+		--version=0.0.23 \
 		--values values/l1-interface-production.yaml
 
 # Development only: requires ethereumDa.chain: devnet.
@@ -182,7 +182,7 @@ install-eth-da-submitter:
 
 install-fee-oracle:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i fee-oracle oci://ghcr.io/dogeos69/scroll-sdk/helm/fee-oracle -n "$(NAMESPACE)" \
-		--version=0.0.11 \
+		--version=0.0.12 \
 		--values values/fee-oracle-production.yaml
 
 install-cubesigner-signer:

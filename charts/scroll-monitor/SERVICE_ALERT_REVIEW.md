@@ -268,6 +268,7 @@ period; evaluation and notification intervals still apply.
 | `FeeOracleRawSampleStale` | The raw Ethereum DA fee sample is stale or unavailable. | 10m | warning |
 | `FeeOraclePriceFeedFailures` | Oracle price fetching keeps failing. | 10m | warning |
 | `FeeOracleBlobFeeCapped` | The configured blob fee spike cap limits the oracle fee. | 15m | warning |
+| `FeeOracleBaseFeeCapped` | The configured base fee spike cap limits the oracle fee. | 15m | warning |
 | `FeeOracleNonceDrift` | Oracle update requests remain blocked by nonce drift. | 10m | critical |
 | `FeeOracleUnsentRequests` | Oracle update requests remain unsigned or unsent. | 15m | critical |
 | `FeeOracleTransactionsStuck` | Oracle transactions remain eligible for stuck-transaction replacement. | 15m | critical |

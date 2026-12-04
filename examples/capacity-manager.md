@@ -1,7 +1,7 @@
 # Core capacity-manager deployment
 
-This is an optional alternative to SDK `setup proof-workers`, not another
-controller for the same worker session. Core computes capacity from WP prove
+This replaces the retired SDK `setup proof-workers` flow; current CLI releases
+reject `proofWorkers`. Core computes capacity from WP prove
 backlog and owns worker lifecycle; dstack still provisions the cloud instances.
 Installing the independent release with `install-capacity-manager` is the
 explicit paid-resource action; with the example policy it keeps one worker warm.
@@ -94,9 +94,10 @@ replacing its generated command/environment.
 
 ## Prepare and start
 
-1. Retire any existing SDK worker session using `setup proof-workers status` and
-   `destroy`; confirm provider instances/fleets are gone. Remove `proofWorkers`
-   from spec and add `capacityManager` from `capacity-manager-spec.example.yaml`.
+1. Retire any worker session started by an older CLI's `setup proof-workers`
+   with that CLI (`status`, then `destroy`) and confirm provider
+   instances/fleets are gone. Remove `proofWorkers` from the spec and add
+   `capacityManager` from `capacity-manager-spec.example.yaml`.
 2. Run the normal staged setup through `setup render` and `setup upload-secrets`.
    The `prep-charts` integration consumes the compiler worker contract, image check and
    verified publication receipt. It generates the policy and command in

@@ -51,7 +51,7 @@ input with the governed receipt references, then rerun `setup proof-materials`;
 do not edit the frozen spec or managed `doge-config.toml`. The CLI fills the
 protocol-context reference and imports verified evidence before `prep-charts`.
 For standalone generation without a saved preparation plan, supply
-`signing.cubesigner.policyReceipts` in the spec instead. Receipts include `release`,
+`bridge.cubesigner.policyReceipts` in the spec instead. Receipts include `release`,
 `attachment` and `protocolContext` file references (`path` and `sha256`) plus the
 CubeSigner `environment` and `organization`; obtain them from the completed
 workflow, not from invented hashes. See the CLI's
@@ -139,9 +139,9 @@ on top of the amount, so the smallest withdrawal costs 2 DOGE (dogeos-core#1821)
 and minimum withdrawal values already use L2 wei.
 
 Core service images, including the KMS-enabled withdrawal-processor, use
-`v0.3.0-beta.8`. See [the release pins and publication prerequisites](core-beta8-images.md).
-That image supports KMS sequencing; its fee wallet still uses a local key.
-The contracts deployment example uses rc.9. Select the matching rc.9 genesis
+`v0.3.0-beta.10`, pinned by digest. See [the release pins](core-beta10-images.md).
+The spec selects KMS for the sequencer; the fee wallet still uses a local key.
+The contracts deployment example uses rc.12. Select the matching rc.12 genesis
 and verification images explicitly when using a CLI release whose defaults are
 older; see [Contracts images](README.md#contracts-images). Fresh-chain defaults
 are 30,000,000 gas, 2-second blocks and a 1,400 ms build window.
@@ -168,12 +168,15 @@ plan --help` before starting. AWS, Kubernetes and the external RPCs
 referenced here already exist. PostgreSQL is needed when deploying Blockscout,
 or when explicitly selecting PostgreSQL for dstack. The SQLite example does not
 select Blockscout database initialization; PostgreSQL can be deferred while
-preparing the chain. Apply creates the five declared AWS KMS signing identities
-and their IAM/IRSA resources using the configured region, EKS cluster and
-namespace. It also creates/reconciles the declared proof bucket, its workload
-roles and token Secret, and publishes the real proof program bundle. Secret
-upload is a separate operator step in this example. The selected archive step creates the blob bucket and applies its reviewed public-read policy. Plan itself
-does not provision resources;
+preparing the chain. AWS resources are prepared outside the CLI with your
+infrastructure templates and referenced from the spec: the five KMS signing keys
+(DA submitter, fee oracle, the two Reth sequencer signers in `identities`, and the
+Bridge sequencer key in `preparation.bridge.production.sequencerKms`), the
+workload roles in `infrastructure.aws.roles`, the proof and blob buckets and the
+proof token Secret. Each is selected with `action: reuse` (`configure` for the
+blob bucket). `setup aws` reads and pins them and changes no AWS resource; apply
+publishes the real proof program bundle. Secret upload is a separate operator
+step in this example. Plan itself does not provision resources;
 generated configuration does not establish runtime access.
 
 ## Public application ALBs and other ingresses
@@ -255,17 +258,18 @@ placeholders, not working identities or credentials.
 | Infrastructure, endpoints and domains | Fill the existing ALB/listener/target-group references and EKS kubeContext as described above. Select the existing cluster/namespace, PostgreSQL host/user and the matching Dogecoin RPC. Review the public execution/beacon URLs in the selected spec; use private `deployment.env` references for authenticated providers. Select Fee Oracle Ethereum sampling independently. Set `frontend.baseDomain` once. The proof URL derives from its `proofCoordinator` subdomain and dstack ingress defaults to `dstack.<baseDomain>`; explicit endpoint overrides remain supported. |
 | Environment file | Fill the referenced environment variables, `DOGECOIN_FEE_WALLET_KEY` and `VASTAI_API_KEY`; review the three Ethereum endpoint defaults in the spec. The KMS/SQLite example does not use `DOGECOIN_SEQUENCER_KEY`, `SEQUENCER_SIGNING_KEY` or `DSTACK_DATABASE_URL`. |
 | Owner, fee-vault recipient and deployment salt | Select the owner address, an independently controlled Dogecoin P2PKH fee-vault recipient, and a unique deployment salt. Apply creates the deployer account unless the spec explicitly imports one. |
-| Reth image tags | The examples select `dogeos69/rollup-node:v0.3.0-beta.2` for RPC, sequencer and bootnodes. Review compatibility with the selected chain configuration before deployment; keep all three roles on the same release. Reth and Core use independent release versions. |
+| Reth image tags | The testnet example selects `dogeos69/rollup-node:tsuki-v0.14.3@sha256:83fc65bf…a961` for RPC, sequencer and bootnodes: the image Core `v0.3.0-beta.10` pins for its e2e harness, qualified for process/mock runs only. Real proving needs a separately qualified rollup-node image, so the mainnet example leaves the three tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`; pin a qualified release by digest. Review compatibility with the selected chain configuration before deployment; keep all three roles on the same release. Reth and Core use independent release versions. |
 | Bridge public keys | Select the CubeSigner role ID (and key ID for a multi-key role); plan queries the TEE public key. Apply obtains the Bridge sequencer public key from KMS and derives the fee-wallet public key from its environment WIF. Supply three recovery public keys using [Prepare the Bridge keys](#prepare-the-bridge-keys). |
 | Bridge policy | Replace `timelock: 100` with a reviewed future Dogecoin block height below 500,000,000. Attestation and recovery each select 2-of-3; funding requires 6 confirmations. Review these policies and funding budgets. The initial sequencer amount remains exactly 42,069,000 satoshis. |
 | Ethereum anchor | Keep `ethereumAnchor.blockTag: finalized` for a fresh deployment. Apply resolves and saves the finalized block hash/height with transaction index 0 before DA starts. An explicit historical `blockNumber` and `transactionIndex` pair is available for reviewed overrides; do not combine it with `blockTag`. |
-| Attestation identities | Fill `attestationSigners` from approved Governance records: one `name`, `attestationPubkey` and `transportPubkey` per signer. Selected names must match `bridge.initialAttestationKeyset.signerIds`. No descriptor files or publicly reachable signer endpoints are required. |
-| Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.8` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
-| Proof resources | The example selects `preparation.proofAws.action: create`; apply provisions/reconciles the proof bucket, IAM/IRSA roles and token Secret, then writes `proof-aws.json`. For existing resources use `action: reuse` with `existing-public-s3` or `existing-gateway`. Optional role names and Secret name select nonstandard resources; ARNs are queried. Reuse makes no AWS changes and verifies account, bucket region, EKS trust and current Secret metadata. Access/readback still needs validation during publication. |
+| Attestation identities | Fill `bridge.attestation.signers` from approved Governance records: one `name`, `attestationPubkey` and `transportPubkey` per signer, in initial Bridge public-key order. `bridge.attestation.threshold` selects the required signatures; the member count derives from the list. No descriptor files or publicly reachable signer endpoints are required. |
+| Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.10` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
+| Workload roles and KMS keys | Fill `infrastructure.aws.roles` with the existing same-account role ARNs and each `kms.keyId` / `sequencerKms.keyId` with an existing key ARN, ID or alias. The roles must already allow their KMS signing, S3 and Secret access; the withdrawal-processor role also signs with the Bridge sequencer key. |
+| Proof resources | The example selects `preparation.proofAws: {action: reuse, publicReadMode: existing-public-s3}`: setup aws reads the existing proof bucket and token Secret metadata and writes `proof-aws.json`. Use `existing-gateway` with `publicEndpointUrl` for a gateway or CDN origin; optional `secretName` selects a nonstandard Secret. Public read access is configured outside the CLI. Access/readback still needs validation during publication. |
 | dstack credentials | Set `VASTAI_API_KEY` in the private environment file. `vastaiApiKeyEnv` names that variable; no extra key file is needed. The alternative `vastaiApiKeyFile` remains supported; choose only one. Importing credentials does not rent GPUs. |
 | Blob/proof buckets | Select two distinct bucket names; apply prepares the blob bucket as selected by `archive` and the proof bucket as selected by `proofAws`. Configure proof storage only at `proofArtifacts.s3`, and blob storage at `ethereumDa.blobArchive.s3`. The CLI derives Coordinator and Topology bucket/region/prefix/endpoint settings; repeating those fields in the spec is rejected. Proof region defaults to `infrastructure.aws.region`; set `proofArtifacts.s3.region` only for a different region. For AWS S3, omit `publicBaseUrl` to derive `https://<bucket>.s3.<region>.amazonaws.com`. Set it for a different HTTP read origin, such as a CDN or gateway; it must serve the same blob objects. Keep `keyPrefix` separate. Deriving a URL does not configure public-read permissions. Separate prefixes in one bucket are insufficient. |
 
-`bridge.timelock` is an absolute Dogecoin block height chosen for this deployment,
+`bridge.recovery.timelock` is an absolute Dogecoin block height chosen for this deployment,
 not a duration or a fixed release constant. Core defines
 `MIN_RECOVERY_DELAY_BLOCKS = 259200` and, from Core #1768,
 `MAX_RECOVERY_DELAY_BLOCKS = 525600` in `crates/bridge_script_utils`. A genesis
@@ -327,14 +331,14 @@ credentials also produce an actionable wait.
 
 ## Select the CubeSigner TEE identity
 
-Set `signing.cubesigner.identity.roleId` to the existing role ID. If the role has
+Set `bridge.cubesigner.identity.roleId` to the existing role ID. If the role has
 more than one key, also select `keyId`. Authenticate the `cs` CLI before planning.
 Plan queries role membership and key metadata, converts the public key to valid
 compressed SEC1 secp256k1 bytes and freezes both the role metadata and Bridge TEE
 public key. Apply reuses that resolved identity without querying CubeSigner again.
 No private key is exported, and no session is copied into the spec.
 
-The normal example omits `bridge.teePubkey` and `signing.cubesigner.roles`. An
+The normal example omits `bridge.cubesigner.publicKey` and `bridge.cubesigner.roles`. An
 explicit public key remains an advanced input; if combined with an identity
 lookup it must match the queried key. Explicit full `roles` and `identity` are
 mutually exclusive. Creating the hosted key and authorizing runtime signing
@@ -349,22 +353,19 @@ Decide who controls each key before running plan:
 
 | Identity | How to obtain the public input | Private material |
 | --- | --- | --- |
-| Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: create}`; apply reads and pins its public key. | The private key stays in AWS KMS. |
+| Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: reuse, keyId: <existing key>}`; setup aws reads and pins its ARN and public key. | The private key stays in AWS KMS. |
 | Dogecoin fee wallet | Apply derives and pins its public key and funding address; no spec fields are needed. | Put its compressed WIF in `DOGECOIN_FEE_WALLET_KEY` in the private environment file. |
-| Three recovery signers | Each custodian creates or selects their own key and supplies only its compressed public key. Fill the three `recoveryPublicKeys` entries in the agreed order. | Each custodian retains their private key and backup; do not collect these into the deployment env file. |
+| Three recovery signers | Each custodian creates or selects their own key and supplies only its compressed public key. Fill the three `bridge.recovery.publicKeys` entries in the agreed order. | Each custodian retains their private key and backup; do not collect these into the deployment env file. |
 | CubeSigner TEE | Provide the role/key reference described above; plan resolves the public key. | The hosted private key stays in CubeSigner. |
-| Three attestation signers | Copy each approved Governance record's paired public keys into `attestationSigners`. | Each partner retains their signer credentials. These are separate from the recovery keys. |
+| Three attestation signers | Copy each approved Governance record's paired public keys into `bridge.attestation.signers`. | Each partner retains their signer credentials. These are separate from the recovery keys. |
 
-With `sequencerKms: {action: create}`, apply creates or reuses
-`alias/dogeos/<metadata.name>/<eksClusterName>/bridge-sequencer`. It adds signing
-permissions to the existing proof AWS withdrawal role, preserving proof access,
-and derives the sequencer funding address from the pinned KMS public key and
-the TEE public key: the sequencing 2-of-2 described under funding below.
-For an existing key use `sequencerKms: {action: reuse, keyId: alias/EXISTING_KEY}`;
-its existing workload role must already permit `kms:GetPublicKey` and `kms:Sign`.
-The role defaults to the proof AWS withdrawal role; `roleArn` selects another
-existing role only when it does not conflict with proof access. Region defaults
-to `infrastructure.aws.region`. No sequencer WIF or public-key transcription is
+With `sequencerKms: {action: reuse, keyId: ...}`, setup aws reads the existing
+key, pins its ARN and compressed public key, and derives the sequencer funding
+address from it and the TEE public key: the sequencing 2-of-2 described under
+funding below. It does not create a key, assign an alias or grant permissions:
+`infrastructure.aws.roles.withdrawalProcessor` must already permit
+`kms:GetPublicKey` and `kms:Sign` on it. Region defaults to
+`infrastructure.aws.region`. No sequencer WIF or public-key transcription is
 needed. The local alternative is `sequencerPublicKey` plus `sequencerKeyEnv`;
 do not combine those fields with `sequencerKms`.
 
@@ -378,7 +379,7 @@ scrollsdk helper recovery-key --network testnet --output "$HOME/.dogeos-recovery
 
 Each custodian retains `recovery-key.private.json` and sends only
 `recovery-key.public.json`. Copy the `publicKey` from each of the three public
-files into `preparation.bridge.production.recoveryPublicKeys` in the agreed
+files into `bridge.recovery.publicKeys` in the agreed
 order. Check that the network matches and all three public keys are distinct.
 The command uses local cryptographic randomness and needs no RPC, node, AWS,
 CubeSigner account or deployment spec. A repeated create refuses to overwrite
@@ -458,8 +459,8 @@ not query CubeSigner or download a proof release, and does not require signer
 public keys, recovery keys, Dogecoin RPC credentials, fee-wallet WIF, PostgreSQL,
 Vast credentials, ingress certificates, or runtime image tags. It needs a local
 SDK checkout and Docker for the contracts generator (or the explicit local
-contracts backend). KMS identities still require AWS access: apply may create or
-reuse the primary sequencer and Fee Oracle KMS keys and their IAM/IRSA resources.
+contracts backend). KMS identities still require AWS read access: apply reads and
+pins the existing sequencer and Fee Oracle KMS keys.
 It does not provision archive/proof buckets, prepare dstack, fund wallets,
 initialize the Bridge, or install services at this boundary.
 
@@ -691,18 +692,17 @@ default`) in the controller projects Secret and the appropriate IAM permissions;
 this switch does not provision either. It also enables automatic backend
 credential discovery. See the [controller guide](../charts/dstack-controller/README.md).
 
-The example already selects KMS identity creation for eth-da-submitter, fee-oracle
-and both sequencers.
-The example also selects `proofAws.action: create`. Optional `archive`,
-`databases` and `secretUpload` operations authorize further resource changes during
-apply. See the matching CLI's `docs/spec-preparation.md` for their input contracts
+The example selects existing KMS keys for eth-da-submitter, fee-oracle and both
+sequencers, `proofAws.action: reuse` and `archive.action: configure`; none of
+these changes AWS resources. Optional `databases` and `secretUpload` operations
+authorize further changes during apply. See the matching CLI's `docs/spec-preparation.md` for their input contracts
 and required destinations. Use the standard AWS credential provider chain for
 selected KMS operations; do not put cloud credentials in the spec.
 
 ## Real proof generation and completion limits
 
 The operator selects `preparation.proofRelease.version`, for example
-`v0.3.0-beta.8`. Plan reads the official `DogeOS69/dogeos-core` release
+`v0.3.0-beta.10`. Plan reads the official `DogeOS69/dogeos-core` release
 `proof-release-<version>`, downloads `dogeos-proof-release-v1.json` and its
 published `.sha256`, verifies the checksum and schema, and caches the verified
 manifest by digest. The immutable plan records the manifest path, checksum and
@@ -710,12 +710,11 @@ compiler/Worker image digests; apply uses these pins without selecting a newer
 release. The checksum verifies the artifact against the publisher's release; it
 is not an independent publisher signature. No operator-generated hash is needed.
 
-**Release dependency:** `proof-release-v0.3.0-beta.8` and its manifest/checksum
-were published on 2026-10-16. The beta.8 image and proof-release workflow completed
-successfully. Plan still verifies the published checksum and freezes the matching
-image digests; a service tag alone does not select proof materials. See the
-[beta.8 image update](core-beta8-images.md) for the release pins and the separate
-per-worker credential integration required before enabling proof workers.
+**Release dependency:** `proof-release-v0.3.0-beta.10` and its manifest/checksum
+were published on 2026-12-04. Plan still verifies the published checksum and
+freezes the matching image digests; a service tag alone does not select proof
+materials. See the [beta.10 image selection](core-beta10-images.md) for the
+release pins.
 
 For an offline/private release handoff only, replace `version` with
 `manifest: /private/approved/dogeos-proof-release-v1.json` and `sha256` from the
@@ -769,13 +768,14 @@ proof generation, live KMS, program publication or partner enforcing-policy
 acceptance for this revised example. See the
 [validation record](../docs/spec-configuration-validation.md) for exact scope.
 
-## Optional GPU capacity intent
+## GPU capacity
 
-`proofWorkers` declares bounded Vast.ai capacity for the already configured dstack
-controller. The complete starter includes one RTX 3090, a two-hour run, $0.80 per
-instance-hour ceiling and $3 rental admission budget. Preparation validates and
-records this intent without renting a GPU. After deploying the coordinator and
-controller, use `setup proof-workers plan` and `setup proof-workers apply` from
-the generated runtime directory. See [GPU capacity and lifecycle](proof-workers.md)
-for the eight-hour example, status, cancellation, recovery and billing boundaries.
+`capacityManager` declares Core-managed proving capacity on the dstack controller.
+The examples select Vast.ai RTX 3090 Workers (zero minimum, one maximum, $0.80 per
+instance-hour and per-hour fleet ceilings). Preparation validates and records this
+intent without renting a GPU; `make install-capacity-manager` prepares the empty
+fleet before installing the manager. See [Capacity Manager](capacity-manager.md)
+and [capacity-manager-spec.example.yaml](capacity-manager-spec.example.yaml) for
+the AWS and GCP alternatives and the activation order. The retired `proofWorkers`
+intent and `setup proof-workers` commands are no longer accepted by the CLI.
 The worker image and proof arguments come from the checked compiler contract.

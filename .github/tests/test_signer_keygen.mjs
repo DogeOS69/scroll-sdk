@@ -161,8 +161,8 @@ test('Docker initialization inside Git permits tracked public templates and igno
   assert.notEqual(spawnSync('git', ['-C', root, 'check-ignore', '-q', 'operator/']).status, 0)
 })
 
-test('Docker-generated keys match the real beta.8 signer on every network', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
-  const signer = 'dogeos69/attestation-signer@sha256:0795b7d7a0fcec5a85170147753cae6c2ba7c5217b68289360cd8e249553a8e5'
+test('Docker-generated keys match the real beta.10 signer on every network', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
+  const signer = 'dogeos69/attestation-signer@sha256:8bfe331e63758669c68c268464de1b994b20d7c71cacde33f03dedc0d1fd000e'
   for (const network of ['mainnet', 'testnet', 'regtest']) {
     const root = temporary(t)
     const generated = run(root, network, 'partner-a', true)
@@ -209,10 +209,10 @@ test('explicit reviewed pins are installed once and conflicting reruns preserve 
 test('explicit pins pass through Docker initialization', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
   const root = temporary(t)
   const generated = spawnSync('bash', [path.join(scripts, 'init-keys.sh'), '--name', 'partner-r3', '--network', 'testnet', '--out', root,
-    '--release-version', '0.3.0', '--git-commit', 'a0bc76bbdc85e1600c257768c417f2ea14981957', '--signing-policy-version', '1'], {encoding: 'utf8'})
+    '--release-version', '0.3.0', '--git-commit', '9f5a109c04d3c0239f6b7b28346819f7c92573a0', '--signing-policy-version', '1'], {encoding: 'utf8'})
   assert.equal(generated.status, 0, generated.stderr)
   const env = fs.readFileSync(path.join(root, files[0]), 'utf8')
-  assert.ok(env.includes('ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT=a0bc76bbdc85e1600c257768c417f2ea14981957'))
+  assert.ok(env.includes('ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT=9f5a109c04d3c0239f6b7b28346819f7c92573a0'))
 })
 
 test('KMS identity validates key metadata, reuses transport and never writes a WIF', t => {

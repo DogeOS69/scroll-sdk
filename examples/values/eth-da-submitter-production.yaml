@@ -5,7 +5,7 @@ global:
 image:
   repository: dogeos69/eth-da-submitter
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:36ea95677cdbba935f264e31ee42ff93c42b6dcea6981c1fc05d1141ca7a5d4f
 
 # Empty command/args explicitly retain the image ENTRYPOINT and CMD.
 command: []
@@ -78,12 +78,15 @@ configMaps:
       # Local signer mode only. Never commit a real private key; this field must
       # remain absent when SIGNER_BACKEND=aws_kms.
       # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__SUBMITTER_PRIVATE_KEY: "<TODO>"
-      # Mainnet starting limits on signed fee caps, including fee multipliers and
-      # replacement bumps. Exceeding either cap defers new signing; tune to budget.
+      # Hard ceilings on signed fee caps, including fee multipliers and
+      # replacement bumps. Exceeding either cap defers new signing for as long
+      # as the fee stays high. From Core v0.3.0-beta.10, publish.fee_spike_tiers
+      # waits out real spikes for a limited time (Core #1736), so both caps sit
+      # far above any real spike and only stop bad fee data.
       # Use plain integer strings in wei; do not include inner TOML quotes.
-      DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_BLOB_BASE_FEE_WEI: "1000000000" # 1 gwei per blob gas.
+      DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_BLOB_BASE_FEE_WEI: "1000000000000" # 1000 gwei per blob gas.
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MIN_PRIORITY_FEE_WEI: "100000000"
-      DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_FEE_PER_GAS_WEI: "30000000000" # 30 gwei per execution gas.
+      DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_FEE_PER_GAS_WEI: "1000000000000" # 1000 gwei per execution gas.
       # AWS KMS signer backend fields; required when SIGNER_BACKEND=aws_kms and SUBMITTER_PRIVATE_KEY must be absent.
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__KMS_KEY_ID: "<TODO>"
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__KMS_REGION: "<TODO>"
@@ -130,7 +133,9 @@ configMaps:
       # Cutover mode only; START_BLOCK_NUMBER above must also be set.
       # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__LAST_BATCH_INDEX: "<TODO>"
       # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__LAST_BATCH_HASH: "<TODO>"
-      # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__STATE_ROOT: "<TODO>"
+      # Block hash (not state root) of the last L2 block in LAST_BATCH_INDEX.
+      # Core v0.3.0-beta.9 renamed it from CUTOVER__STATE_ROOT and refuses the old key.
+      # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__ENDPOINT_BLOCK_HASH: "<TODO>"
       # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__WITHDRAW_ROOT: "<TODO>"
       # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__NEXT_WITHDRAW_INDEX: "<TODO>"
       # DOGEOS_ETH_DA_SUBMITTER_BATCH__CUTOVER__NEXT_RELAYED_DEPOSIT_INDEX: "<TODO>"
