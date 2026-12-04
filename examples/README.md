@@ -52,7 +52,8 @@ testnet activity and releasing the L1 genesis hold are separate actions.
 After L2 is ready, `make install-chain-contracts` explicitly runs preinstalls
 before contracts. `install-blockscout`, `install-testnet-activity-helper`, and
 `start-l1-sync` remain explicit optional or lifecycle actions. The proof-service
-group waits for TSO before installing WP. Capacity Manager requires its own
+group installs the DA submitter, then TSO, waits for the TSO `/health` probe
+(the listener is up), then installs WP and PC. Capacity Manager requires its own
 prepared plan; a bounded `proofWorkers` deployment uses the separate CLI worker
 workflow.
 
