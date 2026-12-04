@@ -9,7 +9,13 @@ completed successfully, including the proof producer, CUDA worker and release.
 
 Service values select `dogeos69/<service>:v0.3.0-beta.8` for
 withdrawal-processor, l1-interface, tso-service, proof-coordinator,
-eager-materializer, eth-da-submitter, fee-oracle and cubesigner-signer.
+eager-materializer, eth-da-submitter and cubesigner-signer.
+
+fee-oracle is pinned to
+`dogeos69/fee-oracle:v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6`.
+beta.10 adds the L1 base-fee spike cap and, in live mode, requires both the
+base-fee and blob-fee caps; the example values set both. Its database schema is
+unchanged from beta.8.
 
 The spec pins the multi-platform bridge-genesis-tools image to
 `dogeos69/bridge-genesis-tools@sha256:0d2d28be08cd44505a07fa822aa3f73ee00bde1fdac363ffc8891ec4a0160da8`.

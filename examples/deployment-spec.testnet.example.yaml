@@ -280,7 +280,7 @@ images:
     tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.8}
     proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.8}
     ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.8}
-    feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.8}
+    feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6}
     cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.8}
 
 # Real proof materials are imported from release/Worker receipts after Bridge

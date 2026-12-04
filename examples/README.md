@@ -233,6 +233,7 @@ constants from the start of a fresh mainnet deployment.
 | DA chunk limits | 30,000,001 gas; 123,011 uncompressed bytes | Submitter values; a full 122,880-byte block plus 131 bytes of chunk overhead (core #1497) |
 | DA publish | target/max 6 blobs; batch wait/liveness delay 1h | Submitter values; fee-oracle target also 6 |
 | Fee-oracle writes | `live` | Fee-oracle values |
+| Fee-oracle spike caps | L1 base fee 1e14 dogewei/gas; blob base fee 6e12 dogewei/blob gas | Fee-oracle values; both required in live mode from fee-oracle `v0.3.0-beta.10` |
 | Withdrawal fee rate | 1,000,000 sat/kvB | `withdrawal-processor/WithdrawalProcessor.toml` |
 
 For a fresh chain, copy `config.toml.example` to the deployment's `config.toml`.
@@ -301,7 +302,8 @@ policy comes from SDK templates rather than a second set of CLI defaults.
 
 ## Core release configuration
 
-The core service examples target **v0.3.0-beta.8**. See the
+The core service examples target **v0.3.0-beta.8**, except fee-oracle, which
+targets **v0.3.0-beta.10**. See the
 [beta.8 image update](core-beta8-images.md) and follow the
 [beta.6 configuration checklist](core-beta6-configuration.md) for the signer
 format, independent S3 targets, binary approval pins and proof identities.
