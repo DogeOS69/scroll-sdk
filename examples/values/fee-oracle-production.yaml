@@ -7,7 +7,7 @@ global:
 image:
   repository: dogeos69/fee-oracle
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.8
+  tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6
 
 service:
   main:
@@ -108,11 +108,14 @@ configMaps:
       # cold-start window; publishing is allowed once a second valid sample enters.
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__FIRST_VALID_ORACLE_VALUES: hold
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__FORCE_UPDATE_AFTER_SECONDS: "3600"
-      # Catastrophic-error ceiling, not a normal-market target. Tune and alert
-      # from observed DOGE-denominated values before production rollout.
-      # Live mode requires a non-zero cap. Units are dogewei per blob gas;
-      # values above the cap are clamped before publishing, not rejected.
-      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__BLOB_FEE_SPIKE_CAP_DOGEWEI_DEC: "500000000000000000"
+      # Spike caps on the published L1 base fee (dogewei per gas) and blob base
+      # fee (dogewei per blob gas). Values above a cap are clamped before
+      # publishing, not rejected. Both caps sit at roughly 35x typical
+      # DOGE-denominated values, so normal fees pass through and Ethereum fee
+      # spikes are clipped. Live mode requires both caps to be set and non-zero
+      # (fee-oracle v0.3.0-beta.10 and later refuse to start otherwise).
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__BASE_FEE_SPIKE_CAP_DOGEWEI_DEC: "100000000000000"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__BLOB_FEE_SPIKE_CAP_DOGEWEI_DEC: "6000000000000"
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__RELATIVE_DELTA_THRESHOLD_PPM__BASE_FEE_PER_GAS: "0"
       DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__RELATIVE_DELTA_THRESHOLD_PPM__BLOB_BASE_FEE_PER_BLOB_GAS: "0"
       # Optional absolute delta floors; both are unset by default.
