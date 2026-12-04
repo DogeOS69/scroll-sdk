@@ -9,8 +9,9 @@
 # for harness process/mock runs only, but this example selects real/enforce
 # proofs. The CLI does not check this: before planning, replace the three Reth
 # tags under images.services with a rollup-node image qualified for real proving.
-# A mock/observe rehearsal needs a different proof setup that this example does
-# not cover (no capacityManager, proofRelease or proofPublication).
+# A mock/observe rehearsal needs a different proof setup, without
+# capacityManager, proofRelease or proofPublication, which this example does
+# not cover.
 version: "1.0"
 
 metadata:
@@ -18,7 +19,7 @@ metadata:
   environment: testnet
   description: "beta.10 / rc.12 preparation with production Bridge initialization"
 
-# Pin the shared-ALB templates and minimal existing-NLB chart interface.
+# Pin the SDK templates, including the shared-ALB and existing-NLB charts.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
 # SDK templates and chart pins for Core v0.3.0-beta.10 (merge of SDK PR #226).
 templates:
