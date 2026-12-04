@@ -187,12 +187,14 @@ SOURCE_ENV_OVERRIDES = {
     'ATTESTATION_SIGNER_ADVANCE_L1_TERMINAL_ANCHOR_SOURCE_SET_JSON',
     'ATTESTATION_SIGNER_ADVANCE_L2_ETHEREUM_SOURCE_SET_JSON',
     'ATTESTATION_SIGNER_ADVANCE_L2_L2_SOURCE_SET_JSON',
+    # Overrides the TOML l2_frontier_required_agreement that prestart checks.
+    'ATTESTATION_SIGNER_ADVANCE_L2_L2_FRONTIER_REQUIRED_AGREEMENT',
 }
 
 
 def reject_rpc_overrides(env):
     found = SOURCE_ENV_OVERRIDES.intersection(env)
-    require(not found, 'Remove RPC JSON env overrides: ' + ', '.join(sorted(found)))
+    require(not found, 'Remove source-set env overrides (set them in the TOML): ' + ', '.join(sorted(found)))
 
 
 def validate_rpc_config(root):

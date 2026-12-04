@@ -1,6 +1,6 @@
 # fee-oracle
 
-![Version: 0.0.11](https://img.shields.io/badge/Version-0.0.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.0.1](https://img.shields.io/badge/AppVersion-0.0.1-informational?style=flat-square)
+![Version: 0.0.12](https://img.shields.io/badge/Version-0.0.12-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.0.1](https://img.shields.io/badge/AppVersion-0.0.1-informational?style=flat-square)
 
 A Helm chart for the DogeOS fee oracle
 
@@ -36,9 +36,9 @@ Kubernetes: `>=1.22.0-0`
 | defaultProbes.spec.timeoutSeconds | int | `15` |  |
 | global.fullnameOverride | string | `"fee-oracle"` |  |
 | global.nameOverride | string | `"fee-oracle"` |  |
-| image.pullPolicy | string | `"Always"` |  |
+| image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.repository | string | `"dogeos69/fee-oracle"` |  |
-| image.tag | string | `"102925-00"` |  |
+| image.tag | string | `"v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6"` |  |
 | persistence.data.accessMode | string | `"ReadWriteOnce"` |  |
 | persistence.data.enabled | bool | `true` |  |
 | persistence.data.mountPath | string | `"/data"` |  |

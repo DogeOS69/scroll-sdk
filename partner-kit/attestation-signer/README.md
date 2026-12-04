@@ -276,6 +276,8 @@ JSON or conversion is needed. Remove these old env overrides if migrating:
 - `ATTESTATION_SIGNER_ADVANCE_L1_TERMINAL_ANCHOR_SOURCE_SET_JSON`
 - `ATTESTATION_SIGNER_ADVANCE_L2_ETHEREUM_SOURCE_SET_JSON`
 - `ATTESTATION_SIGNER_ADVANCE_L2_L2_SOURCE_SET_JSON`
+- `ATTESTATION_SIGNER_ADVANCE_L2_L2_FRONTIER_REQUIRED_AGREEMENT` (set
+  `l2_frontier_required_agreement` in the TOML instead)
 
 `start` checks the resolved Compose environment and refuses these overrides,
 even empty ones, because core would otherwise ignore the corresponding TOML.

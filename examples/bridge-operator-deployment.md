@@ -276,23 +276,10 @@ cd "$WORKER_BUNDLE_DIR"
 ./prover-worker-compose up -d prover-worker
 ```
 
-For dstack/Vast, keep running from this same `runtime/` directory:
-
-```bash
-scrollsdk setup proof-workers plan
-scrollsdk setup proof-workers apply
-scrollsdk setup proof-workers status
-# Explicit cancellation; repeat until all owned fleets are terminated:
-scrollsdk setup proof-workers destroy
-```
-
-`plan` reads the saved spec intent and compiled Worker contract, locks the exact
-image/GPU/resources/limits, and shows the rental envelope without allocating.
-Only the separate GPU `apply` submits billable resources, after first starting
-an independent in-cluster cleanup watchdog. Closing the CLI does not remove that
-watchdog. See [GPU capacity and lifecycle](proof-workers.md) for defaults,
-an eight-hour example, safe recovery, and the limits of cost/deletion guarantees.
-Do not destroy the controller/cluster before confirming all rented resources are gone.
+For dstack-managed GPUs, declare `capacityManager` in the spec and follow
+[Capacity Manager](capacity-manager.md); the retired `setup proof-workers`
+commands are no longer part of the CLI. Do not destroy the controller/cluster
+before confirming all rented resources are gone.
 
 Partner operators follow [the signer guide](../partner-kit/attestation-signer/README.md)
 and import the published deployment kit. After rollout, run

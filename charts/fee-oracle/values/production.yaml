@@ -1,81 +1,209 @@
 ---
-# Production environment overrides
+# Production profile for the Ethereum-DA fee oracle (fee-oracle v0.3.0-beta.10).
+# Kept in step with examples/values/fee-oracle-production.yaml, which scrollsdk
+# fills for a deployment; replace the <TODO> values when using it directly.
+global:
+  nameOverride: fee-oracle
+  fullnameOverride: fee-oracle
+
 image:
   repository: dogeos69/fee-oracle
-  pullPolicy: Always
-  tag: 102925-00
+  pullPolicy: IfNotPresent
+  tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6
 
-# Direct environment variables
+service:
+  main:
+    enabled: true
+    ports:
+      http: {enabled: true, port: 8080, targetPort: 8080, protocol: TCP}
+      metrics: {enabled: true, port: 9090, targetPort: 9090, protocol: TCP}
+
+probes:
+  # /health and /ready call the Ethereum DA RPC and the price exchanges
+  # inline, each bounded by a 5s internal timeout, so a handler can take
+  # ~10s to answer while an upstream is slow. /health still returns 200
+  # with status "degraded" in that case. timeoutSeconds must stay above
+  # that bound, or upstream slowness turns into liveness restarts.
+  liveness:
+    enabled: true
+    custom: true
+    spec:
+      httpGet: {path: /health, port: http}
+      initialDelaySeconds: 0
+      periodSeconds: 30
+      timeoutSeconds: 15
+      failureThreshold: 3
+  readiness:
+    enabled: true
+    custom: true
+    spec:
+      httpGet: {path: /ready, port: http}
+      initialDelaySeconds: 0
+      periodSeconds: 30
+      timeoutSeconds: 15
+      failureThreshold: 3
+  startup:
+    enabled: true
+    custom: true
+    spec:
+      httpGet: {path: /ready, port: http}
+      initialDelaySeconds: 0
+      periodSeconds: 15
+      timeoutSeconds: 15
+      failureThreshold: 20
+
+ingress:
+  main:
+    enabled: false
+
 env:
-  - name: "RUST_LOG"
-    value: "info"     # info
+  - name: RUST_LOG
+    value: info
 
-# ConfigMap overrides for production
 configMaps:
   env:
     enabled: true
     data:
-      DOGEOS_FEE_ORACLE_L2__RPC_URL: ""                                            # L2_RPC_ENDPOINT
-      DOGEOS_FEE_ORACLE_L2__CHAIN_ID: ""                                           # CHAIN_ID_L2
-      DOGEOS_FEE_ORACLE_L2__GAS_ORACLE_CONTRACT: ""                                # L1_GAS_PRICE_ORACLE_ADDR
-      DOGEOS_FEE_ORACLE_L2__CONFIRMATIONS: "3"                                     # predefined
-      DOGEOS_FEE_ORACLE_L2__MAX_GAS_PRICE: "1000000000000"                         # predefined
-      DOGEOS_FEE_ORACLE_L2__PRIORITY_FEE: "1000000000"                             # predefined
-      DOGEOS_FEE_ORACLE_DOGECOIN__RPC_URL: "http://dogecoin:44555"                 # DOGEOS_L1_INTERFACE_DOGECOIN_RPC__URL
-      DOGEOS_FEE_ORACLE_DOGECOIN__NETWORK_STR: "testnet"                           # DOGEOS_L1_INTERFACE_NETWORK_STR
-      DOGEOS_FEE_ORACLE_DOGECOIN__POLL_INTERVAL: "60"                              # predefined
-      DOGEOS_FEE_ORACLE_DOGECOIN__FEE_LOOKBACK_BLOCKS: "10"                        # predefined
-      DOGEOS_FEE_ORACLE_DOGECOIN__MEMPOOL_SAMPLE_SIZE: "1000"                      # predefined
-      DOGEOS_FEE_ORACLE_DOGECOIN__BASE_FEE_RATE: "1000000"                         # predefined
-      DOGEOS_FEE_ORACLE_DOGECOIN__EMPTY_MEMPOOL_FEE_RATE: "1500000"                # predefined
-      DOGEOS_FEE_ORACLE_CELESTIA__ENABLED: "false"                                 # legacy Celestia DA config kept for startup validation only
-      DOGEOS_FEE_ORACLE_CELESTIA__GRPC_URL: "http://unused-celestia-grpc:9090"      # legacy Celestia DA config kept for startup validation only
-      DOGEOS_FEE_ORACLE_CELESTIA__POLL_INTERVAL: "60"                              # predefined
-      DOGEOS_FEE_ORACLE_CELESTIA__NAMESPACE_ID: ""                                 # legacy Celestia DA value; unused in Ethereum DA mode
-      DOGEOS_FEE_ORACLE_CELESTIA__BASE_FEE_PER_BLOB: "100000"                   # predefined
-      DOGEOS_FEE_ORACLE_CELESTIA__CATCHUP_FEE_PER_BLOB: "200000"                # predefined
-      DOGEOS_FEE_ORACLE_CELESTIA__FALLBACK_FEE_PER_BLOB: "150000"               # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__DOGECOIN_FEE_CHANGE_PERCENT: "5.0"             # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__CELESTIA_FEE_CHANGE_PERCENT: "10.0"            # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__MIN_UPDATE_INTERVAL: "300"                     # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__HIGH_GAS_MODE_THRESHOLD: "1000000000000"       # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__DEFAULT_DOGECOIN_FEE: "1000000"                # predefined
-      DOGEOS_FEE_ORACLE_THRESHOLDS__DEFAULT_CELESTIA_FEE: "100000000"              # predefined
-      DOGEOS_FEE_ORACLE_DATABASE__CONNECTION_POOL_SIZE: "10"                       # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__UPDATE_ON_EACH_CYCLE: "true"                 # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__CACHE_DURATION: "60"                         # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__KRAKEN_ENABLED: "true"                       # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__COINBASE_ENABLED: "true"                     # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__GATEIO_ENABLED: "true"                       # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__REQUEST_TIMEOUT: "30"                        # predefined
-      DOGEOS_FEE_ORACLE_PRICE_ORACLE__MAX_RETRIES: "3"                             # predefined
-      DOGEOS_FEE_ORACLE_DEPLOYMENT__DRY_RUN: "false"                               # predefined
+      DOGEOS_FEE_ORACLE_DATABASE__SQLITE_PATH: /data/fee_oracle.db
+      DOGEOS_FEE_ORACLE_DATABASE__CONNECTION_POOL_SIZE: "10"
+      DOGEOS_FEE_ORACLE_MONITORING__METRICS_PORT: "9090"
+      DOGEOS_FEE_ORACLE_MONITORING__HEALTH_CHECK_PORT: "8080"
+      # Intentionally bind health/metrics on all interfaces for Kubernetes access.
+      DOGEOS_FEE_ORACLE_MONITORING__HEALTH_BIND_ADDRESS: 0.0.0.0
+      DOGEOS_FEE_ORACLE_L2__RPC_URL: http://l2-rpc:8545
+      DOGEOS_FEE_ORACLE_L2__CHAIN_ID: "<TODO>"
+      DOGEOS_FEE_ORACLE_L2__GAS_ORACLE_CONTRACT: "<TODO>"
+      # One block is the smallest depth the live write mode accepts, and the
+      # depth the DA submitter and withdrawal processor use for L2.
+      DOGEOS_FEE_ORACLE_L2__CONFIRMATIONS: "1"
+      DOGEOS_FEE_ORACLE_L2__MAX_GAS_PRICE: "1000000000000"
+      DOGEOS_FEE_ORACLE_L2__PRIORITY_FEE: "1000000000"
 
-# External Secrets configuration for production
+      # Static Ethereum-DA sampling/write policy. Deployment-specific RPC and
+      # signer material are filled by scrollsdk; these policy values remain
+      # template-owned and are deliberately not rewritten by prep-charts.
+      # Intentional deployment choice: submit updates on-chain (Core defaults to dry_run).
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__CONTRACT_WRITE_MODE: live
+      # DOGEOS_FEE_ORACLE_ETHEREUM_DA__ETH_RPC_URL is supplied by the service Secret below.
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__ETH_RPC_REQUEST_TIMEOUT_SECONDS: "30"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__SAMPLE_INTERVAL_SECONDS: "30"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__SAMPLE_STALE_AFTER_SECONDS: "90"
+      # Intentional estimate target: 6 blobs per transaction (Core defaults to 2).
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__TARGET_BLOBS_PER_TX: "6"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__MAX_BLOBS_PER_TX: "6"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__EXECUTION_GAS_SOURCE: conceptual_floor
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__EXECUTION_GAS_FLOOR: "21000"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__PRIORITY_FEE_SOURCE: configured_min
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__MIN_PRIORITY_FEE_PER_GAS_WEI: "100000000"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__ESTIMATE_MODES: '["conservative", "expected_configured_target"]'
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__CONFIRMATION_LAG_BLOCKS: "0"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__PRICES__MIN_SOURCE_QUORUM: "2"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__PRICES__MAX_QUOTE_AGE_SECONDS: "60"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__ADVANCE_L2_ACCOUNTING__ENABLED: "false"
+      # 3 hours, as in Core's example: a median ignores spikes shorter than half
+      # its window, so the published fee follows sustained moves only.
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ORACLE_VALUE_WINDOW_SECONDS: "10800"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ORACLE_VALUE_STAT: median
+      # Unset by default; required only for conservative_percentile (1..=100).
+      # Must remain absent with the median policy above. Example only: 90 selects
+      # the 90th percentile after ORACLE_VALUE_STAT is set to conservative_percentile.
+      # DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__CONSERVATIVE_PERCENTILE_P100: "90"
+      # Core rejects live mode unless this is hold. It holds a single-sample
+      # cold-start window; publishing is allowed once a second valid sample enters.
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__FIRST_VALID_ORACLE_VALUES: hold
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__FORCE_UPDATE_AFTER_SECONDS: "3600"
+      # Spike caps on the published L1 base fee (dogewei per gas) and blob base
+      # fee (dogewei per blob gas). Values above a cap are clamped before
+      # publishing, not rejected. Both caps sit at roughly 35x typical
+      # DOGE-denominated values, so normal fees pass through and Ethereum fee
+      # spikes are clipped. Live mode requires both caps to be set and non-zero
+      # (fee-oracle v0.3.0-beta.10 and later refuse to start otherwise).
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__BASE_FEE_SPIKE_CAP_DOGEWEI_DEC: "100000000000000"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__BLOB_FEE_SPIKE_CAP_DOGEWEI_DEC: "6000000000000"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__RELATIVE_DELTA_THRESHOLD_PPM__BASE_FEE_PER_GAS: "0"
+      DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__RELATIVE_DELTA_THRESHOLD_PPM__BLOB_BASE_FEE_PER_BLOB_GAS: "0"
+      # Optional absolute delta floors; both are unset by default.
+      # Decimal integer strings in dogewei per gas / per blob gas respectively
+      # (1 DOGE = 10^18 dogewei). Choose an absolute fee-change threshold from
+      # the deployment's update policy; e.g. "1000000000" means 10^-9 DOGE per
+      # gas / blob gas. That is a unit example, not a recommended/default floor.
+      # Leave absent unless an explicit threshold has been chosen.
+      # DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ABSOLUTE_DELTA_FLOOR__BASE_FEE_PER_GAS_DOGEWEI_DEC: "<TODO>"
+      # DOGEOS_FEE_ORACLE_ETHEREUM_DA__UPDATE_POLICY__ABSOLUTE_DELTA_FLOOR__BLOB_BASE_FEE_PER_BLOB_GAS_DOGEWEI_DEC: "<TODO>"
+
+      # Cached quotes must remain strictly younger than MAX_QUOTE_AGE_SECONDS.
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__CACHE_DURATION: "30"
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__KRAKEN_ENABLED: "true"
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__COINBASE_ENABLED: "true"
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__COINGECKO_ENABLED: "false"
+      # Gate.io is an intentionally enabled price source; Core defaults to false.
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__GATEIO_ENABLED: "true"
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__REQUEST_TIMEOUT: "30"
+      DOGEOS_FEE_ORACLE_PRICE_ORACLE__MAX_RETRIES: "3"
+      # Optional when COINGECKO_ENABLED=false. Keep the key absent unless a
+      # secret-backed API key is intentionally configured.
+      # DOGEOS_FEE_ORACLE_PRICE_ORACLE__COINGECKO_API_KEY: "<TODO>"
+      DOGEOS_FEE_ORACLE_WALLET__SIGNER_BACKEND: local
+      DOGEOS_FEE_ORACLE_WALLET__PRIVATE_KEY_ENV: DOGEOS_FEE_ORACLE_PRIVATE_KEY
+      # AWS KMS mode is populated by prep-charts from the managed signer. The
+      # local PRIVATE_KEY_ENV entry is removed atomically when these are set.
+      # DOGEOS_FEE_ORACLE_WALLET__KMS_KEY_ID: "<TODO>"
+      # DOGEOS_FEE_ORACLE_WALLET__KMS_REGION: "<TODO>"
+      # DOGEOS_FEE_ORACLE_WALLET__KMS_EXPECTED_ADDRESS: "<TODO>"
+      # DOGEOS_FEE_ORACLE_WALLET__KMS_ENDPOINT_URL: "<TODO>"
+
+# Local signer profile. For aws_kms, prep-charts creates this service account
+# with the managed signer's IRSA role and removes only the private-key entry.
+# The RPC Secret remains required in both modes. The KMS key region may differ
+# from the EKS/Secrets Manager region.
+serviceAccount:
+  create: false
+  name: "" # Use the namespace default in local mode; prep-charts selects KMS SA.
+  annotations: {}
+
+envFrom:
+  - configMapRef:
+      name: fee-oracle-env
+  - secretRef:
+      name: fee-oracle-secret-env
+
 externalSecrets:
   fee-oracle-secret-env:
-    provider: "aws"
+    provider: aws
+    secretRegion: "<TODO>" # Secrets Manager region, not necessarily KMS_REGION.
     data:
       - remoteRef:
-          key: "dogeos/fee-oracle-secret-env"
-          property: "DOGEOS_FEE_ORACLE_DOGECOIN__RPC_USER"
-        secretKey: "DOGEOS_FEE_ORACLE_DOGECOIN__RPC_USER"
+          key: dogeos/fee-oracle-secret-env
+          property: DOGEOS_FEE_ORACLE_ETHEREUM_DA__ETH_RPC_URL
+        secretKey: DOGEOS_FEE_ORACLE_ETHEREUM_DA__ETH_RPC_URL
       - remoteRef:
-          key: "dogeos/fee-oracle-secret-env"
-          property: "DOGEOS_FEE_ORACLE_DOGECOIN__RPC_PASSWORD"
-        secretKey: "DOGEOS_FEE_ORACLE_DOGECOIN__RPC_PASSWORD"
-      - remoteRef:
-          key: "dogeos/fee-oracle-secret-env"
-          property: "DOGEOS_FEE_ORACLE_PRIVATE_KEY"
-        secretKey: "DOGEOS_FEE_ORACLE_PRIVATE_KEY"
-    refreshInterval: "2m"
-    serviceAccount: "external-secrets"
+          key: dogeos/fee-oracle-secret-env
+          property: DOGEOS_FEE_ORACLE_PRIVATE_KEY
+        secretKey: DOGEOS_FEE_ORACLE_PRIVATE_KEY
+    refreshInterval: 2m
+    serviceAccount: external-secrets
 
-# Production resource limits
+persistence:
+  data:
+    enabled: true
+    type: pvc
+    mountPath: /data
+    accessMode: ReadWriteOnce
+    # The oracle stores its fee samples in SQLite on this volume. Size it for
+    # the planned lifetime and alert on its usage.
+    size: 10Gi
+    retain: true
+
+serviceMonitor:
+  main:
+    enabled: true
+    endpoints:
+      - {port: metrics, scheme: http, path: /metrics, interval: 30s, scrapeTimeout: 10s}
+
 resources:
   requests:
-    memory: "256Mi"
-    cpu: "50m"
+    memory: 256Mi
+    cpu: 50m
   limits:
-    memory: "512Mi"
+    memory: 512Mi
     cpu: "1"

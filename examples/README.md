@@ -54,8 +54,7 @@ before contracts. `install-blockscout`, `install-testnet-activity-helper`, and
 `start-l1-sync` remain explicit optional or lifecycle actions. The proof-service
 group installs the DA submitter, then TSO, waits for the TSO `/health` probe
 (the listener is up), then installs WP and PC. Capacity Manager requires its own
-prepared plan; a bounded `proofWorkers` deployment uses the separate CLI worker
-workflow.
+prepared plan.
 
 ### Follower restart on signer rotation
 
@@ -264,8 +263,9 @@ activate them. Check the generated genesis gas limit and the initialized
 **Node constants remain a separate release requirement:** D48 / E10 and a
 420,000 gwei cap are compiled into dogeos-reth
 ([dogeos-reth #19](https://github.com/DogeOS69/dogeos-reth/pull/19)) and need a
-rollup-node release that pins it (`v0.3.0-beta.2` or later; the examples select
-`tsuki-v0.14.3`, see [beta.10 image selection](core-beta10-images.md)). E10 is decided; D48
+rollup-node release that pins it (`v0.3.0-beta.2` or later; the testnet examples
+select `tsuki-v0.14.3` and mainnet needs a qualified image, see
+[beta.10 image selection](core-beta10-images.md)). E10 is decided; D48
 and the cap are confirmed, awaiting devnet validation. `MAX_L2_BASE_FEE` is
 `420000000000000`, and `DOGEOS_MAXIMUM_BASE_FEE` re-exports it. D48 / E10 is a
 new Tsuki entry, `DOGEOS_BASE_FEE_PARAMS_TSUKI = BaseFeeParams::new(48, 10)`;

@@ -76,7 +76,7 @@ prepare:
 
 install-l1-interface:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i l1-interface oci://ghcr.io/dogeos69/scroll-sdk/helm/l1-interface -n "$(NAMESPACE)" \
-		--version=0.0.22 \
+		--version=0.0.23 \
 		--values values/l1-interface-production.yaml
 
 # Development only: requires ethereumDa.chain: devnet.
@@ -182,7 +182,7 @@ install-eth-da-submitter:
 
 install-fee-oracle:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i fee-oracle oci://ghcr.io/dogeos69/scroll-sdk/helm/fee-oracle -n "$(NAMESPACE)" \
-		--version=0.0.11 \
+		--version=0.0.12 \
 		--values values/fee-oracle-production.yaml
 
 install-cubesigner-signer:

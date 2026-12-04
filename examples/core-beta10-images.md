@@ -32,11 +32,14 @@ upgrade a live bridge.
 
 ## Reth and contracts
 
-The l2-reth values and spec examples select
+The l2-reth values and the testnet spec example select
 `dogeos69/rollup-node:tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961`,
 the TsukiV2 (codec v12) image Core beta.10 pins for its e2e harness. Core
 qualifies it as a harness process/mock image only: real proving needs a
-separately qualified rollup-node image. Contracts move to
+separately qualified rollup-node image. The mainnet spec example therefore
+leaves the three Reth tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`, which
+`setup generate-from-spec` refuses until the operator pins a qualified image
+by digest. Contracts move to
 `dogeos-v0.3.0-rc.12`, whose genesis template sets `"tsukiV2Time": 0`.
 
 ## What changed for operators since beta.8

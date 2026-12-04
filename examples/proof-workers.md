@@ -1,5 +1,10 @@
 # Bounded Vast.ai GPU capacity
 
+> **Retired.** Current scrollsdk releases reject `proofWorkers` and no longer
+> ship `setup proof-workers`. Declare `capacityManager` instead; see
+> [Capacity Manager](capacity-manager.md). This page remains only to retire
+> sessions started with an older CLI.
+
 Declare `proofWorkers` in the deployment spec. Preparation `setup plan` displays
 its resource and rental envelope; preparation `setup apply` records the intent
 without renting GPUs. Install the coordinator and dstack controller, publish the
