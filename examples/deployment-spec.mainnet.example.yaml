@@ -66,14 +66,14 @@ infrastructure:
     # its role. They must already allow the KMS signing, S3 and Secret access
     # the workload needs. The CLI derives no role name and grants nothing.
     roles:
-      ethDaSubmitter: arn:aws:iam::000000000000:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
-      feeOracle: arn:aws:iam::000000000000:role/REPLACE_WITH_FEE_ORACLE_ROLE
+      ethDaSubmitter: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
+      feeOracle: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_FEE_ORACLE_ROLE
       sequencers:
-        0: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_0_ROLE
-        1: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_1_ROLE
-      proofCoordinator: arn:aws:iam::000000000000:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
+        0: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_0_ROLE
+        1: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_1_ROLE
+      proofCoordinator: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
       # Also signs with the Bridge sequencer KMS key below.
-      withdrawalProcessor: arn:aws:iam::000000000000:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
+      withdrawalProcessor: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
   namespace: default
   sequencerCount: 2
   bootnodeCount: 2
@@ -294,8 +294,8 @@ images:
     # (`<tag>@sha256:<digest>`). The testnet example's tsuki-v0.14.3 is the
     # image Core v0.3.0-beta.10 pins for its e2e harness and is qualified for
     # harness process/mock runs only, so it is not a mainnet default.
-    # setup generate-from-spec refuses these placeholders; it does not check
-    # that the replacement is digest-pinned.
+    # setup plan (and setup generate-from-spec) refuse these placeholders; they
+    # do not check that the replacement is digest-pinned.
     l2Rpc: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
     l2Sequencer: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}
     l2Bootnode: {repository: dogeos69/rollup-node, tag: TODO_QUALIFIED_ROLLUP_NODE_TAG}

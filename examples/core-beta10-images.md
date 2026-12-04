@@ -38,8 +38,10 @@ the TsukiV2 (codec v12) image Core beta.10 pins for its e2e harness. Core
 qualifies it as a harness process/mock image only: real proving needs a
 separately qualified rollup-node image. The mainnet spec example therefore
 leaves the three Reth tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`, which
-`setup generate-from-spec` refuses until the operator selects a qualified
-image; pin it by digest (`<tag>@sha256:<digest>`). Contracts move to
+`setup plan` (and `setup generate-from-spec`) refuse until the operator selects
+a qualified image; pin it by digest (`<tag>@sha256:<digest>`). The testnet
+example keeps tsuki-v0.14.3 for mock/observe rehearsal and warns that real/enforce
+proving needs a qualified image. Contracts move to
 `dogeos-v0.3.0-rc.12`, whose genesis template sets `"tsukiV2Time": 0`.
 
 ## What changed for operators since beta.8

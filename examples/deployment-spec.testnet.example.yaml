@@ -5,6 +5,10 @@
 # publication is recorded in .scrollsdk/inputs/deployment-kit/published.json.
 # Replace REPLACE_WITH_*, TODO_*, *.example.invalid and the marked numeric inputs.
 # This file contains no private keys, signer sessions or working credentials.
+# WARNING: the Reth pin below (rollup-node tsuki-v0.14.3) is qualified by Core
+# for harness process/mock runs only. Keep proofTopology at mock/observe with it;
+# before real/enforce proving, select a rollup-node image qualified for real
+# proving under images.services.
 version: "1.0"
 
 metadata:
@@ -66,14 +70,14 @@ infrastructure:
     # its role. They must already allow the KMS signing, S3 and Secret access
     # the workload needs. The CLI derives no role name and grants nothing.
     roles:
-      ethDaSubmitter: arn:aws:iam::000000000000:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
-      feeOracle: arn:aws:iam::000000000000:role/REPLACE_WITH_FEE_ORACLE_ROLE
+      ethDaSubmitter: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_ETH_DA_SUBMITTER_ROLE
+      feeOracle: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_FEE_ORACLE_ROLE
       sequencers:
-        0: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_0_ROLE
-        1: arn:aws:iam::000000000000:role/REPLACE_WITH_SEQUENCER_1_ROLE
-      proofCoordinator: arn:aws:iam::000000000000:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
+        0: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_0_ROLE
+        1: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_SEQUENCER_1_ROLE
+      proofCoordinator: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_PROOF_COORDINATOR_ROLE
       # Also signs with the Bridge sequencer KMS key below.
-      withdrawalProcessor: arn:aws:iam::000000000000:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
+      withdrawalProcessor: arn:aws:iam::REPLACE_WITH_AWS_ACCOUNT_ID:role/REPLACE_WITH_WITHDRAWAL_PROCESSOR_ROLE
   namespace: default
   sequencerCount: 2
   bootnodeCount: 2
