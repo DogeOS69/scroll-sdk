@@ -148,17 +148,20 @@ are 30,000,000 gas, 2-second blocks and a 1,400 ms build window.
 Empty blocks are disabled by default (`reth.sequencer.allowEmptyBlocks: false`);
 the block interval does not require producing a block when there is no eligible work.
 Reth has its own release lineage; its tag must be selected explicitly. Both
-starters pin `templates.sdkRevision` to `58acf6b9b64adf59f2e0d4a095010958d4e16472`,
-the reviewed application-owned ALB/NLB charts in [SDK PR #175](https://github.com/DogeOS69/scroll-sdk/pull/175).
-Fetch that commit into the SDK checkout used by `--sdk-dir` before planning:
+starters pin `templates.sdkRevision` to `1af2746c90c65be10c0d0992f5da4fd0353be69e`,
+the merge of [SDK PR #226](https://github.com/DogeOS69/scroll-sdk/pull/226) on
+`v0.3.0-develop`. It carries the Core v0.3.0-beta.10 values templates, the
+application-owned ALB/NLB charts and the chart pins the current CLI checks.
+Make sure the SDK checkout used by `--sdk-dir` contains that commit before
+planning:
 
 ```bash
-git -C /path/to/scroll-sdk fetch origin 58acf6b9b64adf59f2e0d4a095010958d4e16472
+git -C /path/to/scroll-sdk fetch origin v0.3.0-develop
 ```
 
 The pin selects committed templates and matching chart versions; working-tree
-edits do not affect it. After #175 merges, a newer reviewed revision containing
-that support can replace the pin. Install the matching published chart versions,
+edits do not affect it. A later reviewed revision can replace the pin when it
+carries newer defaults. Install the matching published chart versions,
 or build and use the charts from that exact SDK revision locally. Plan checks
 selected binding support before querying CubeSigner or resolving proof releases.
 Apply keeps the frozen revision even if the checkout advances.

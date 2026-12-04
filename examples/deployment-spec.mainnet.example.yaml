@@ -14,7 +14,7 @@ metadata:
 
 # Pin the shared-ALB templates and minimal existing-NLB chart interface.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
-# Includes the Core beta.10 defaults and the beta.10 spec schema (SDK PR #226).
+# SDK templates and chart pins for Core v0.3.0-beta.10 (merge of SDK PR #226).
 templates:
   sdkRevision: 1af2746c90c65be10c0d0992f5da4fd0353be69e
 
@@ -25,7 +25,7 @@ infrastructure:
   provider: aws
   kubeContext: REPLACE_WITH_EKS_CONTEXT
   aws:
-    accountId: REPLACE_WITH_AWS_ACCOUNT_ID
+    accountId: "REPLACE_WITH_AWS_ACCOUNT_ID"  # keep quoted: a 12-digit string
     region: us-west-2
     eksClusterName: REPLACE_WITH_EXISTING_EKS_CLUSTER
     # Secret names default to dogeos/<eksClusterName>/<namespace>/<metadata.name>.
