@@ -32,7 +32,7 @@ scrollsdk monitoring status-page --apply
 
 Both `monitoring status-page` modes regenerate the desired catalog in memory from
 current inputs before using it; the command requires `--plan` or `--apply`.
-Offline generation writes only the selected monitor values file. `--plan` is read-only. `--apply` saves generated values, reconciles Instatus, and
+`--plan` is read-only. `--apply` saves generated values, reconciles Instatus, and
 persists returned page/component IDs after each successful operation.
 `--plan` and `--apply` are mutually exclusive. `--json` emits structured results.
 
