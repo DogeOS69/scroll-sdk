@@ -334,8 +334,11 @@ to use Prometheus/Alertmanager and are not editable Grafana rules.
 
 By default, `grafanaAlerting.defaultContactPoint` enables a UI-editable empty
 contact point named `slack-alerts`. The existing seeder creates it before scoped
-notification policies and rules, and switches only Grafana's built-in
-`grafana-default-email` default to it. Add a Slack integration/webhook to
+notification policies and rules, and switches only Grafana's built-in default
+receiver to it: `grafana-default-email` before Grafana 13, or the empty `empty`
+receiver in Grafana 13. Grafana 13 removed the full Alertmanager configuration
+write, so there the seeder uses Grafana's receivers API, which keeps existing
+integration secrets and rejects writes that race a UI edit. Add a Slack integration/webhook to
 `slack-alerts` in the UI to start delivery. Until then this destination sends
 nothing; rules still evaluate. Set `defaultContactPoint.enabled: false` to opt out,
 or configure `defaultContactPoint.name` for a different destination name.
