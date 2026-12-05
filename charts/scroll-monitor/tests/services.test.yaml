@@ -386,6 +386,26 @@ tests:
     exp_samples:
     - labels: '{}'
       value: 1
+- name: WFBridgeFundingDeferred sees admission deferrals from newer images
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_wf_lane_funding_deferred_total{reason="admission_deferred",lane="pending_rotation"}
+    values: 0+1x60
+  promql_expr_test:
+  - expr: sum(ALERTS{alertname="WFBridgeFundingDeferred",alertstate="firing"})
+    eval_time: 45m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+- name: WFBridgeFundingDeferred leaves corrupt funding rows to WFFundingDataCorrupt
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_wf_lane_funding_deferred_total{reason="corrupt_funding_row",lane="advance_l1"}
+    values: 0+1x60
+  promql_expr_test:
+  - expr: sum(ALERTS{alertname="WFBridgeFundingDeferred",alertstate="firing"})
+    eval_time: 45m
+    exp_samples: []
 - name: WFBridgeFundingDeferred ignores a flat historic count
   interval: 1m
   input_series:

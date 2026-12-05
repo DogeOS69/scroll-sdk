@@ -442,6 +442,14 @@ unchanged. Pause state, notification settings, group interval, custom
 annotations and other operator settings survive. Migration metadata is omitted
 from native Prometheus rules.
 
+`DogecoinWalletUnspentEntriesHigh` (warning, 30m) watches
+`indexer_dogecoin_wallet_unspent_entries`, the size of the last `listunspent`
+reconciliation listing per watched address. The indexer reads that listing within
+a 1 GiB limit, roughly 3M entries; past it, reconciliation of the address stops
+working. Anyone can grow the listing by dusting the address, so the rule fires
+above one million entries, about a third of the limit. Older images do not export
+the gauge.
+
 `DogecoinIndexerLag` now alerts when `indexer_dogecoin_last_synced_block`
 remains unchanged for two minutes, separately for each namespace, job and instance.
 The default `dogecoinIndexerAlerts.jobRegex` selects `l1-interface` and
@@ -474,6 +482,16 @@ included in the generic DA failure counter. Time thresholds are configurable
 under `businessAlerts`; see [the alert review](ALERTING_REVIEW.md) for the
 underlying failure modes.
 
+Newer eth-da-submitter images wait out Ethereum fee spikes: while fees are a set
+multiple above their 24-hour median, publication defers with policy reason
+`fee_above_normal` until the oldest ready batch reaches that tier's `max_wait`
+(`[publish].fee_spike_tiers`, by default 2, 4 or 6 hours), then publishes anyway.
+`EthDAPublishBacklogStalled` does not fire for such a wait. A backlog older than
+`feeSpikeMaxWaitSeconds` (default 21600, the longest default `max_wait`) fires
+whatever the reason, so keep that timing parameter at the longest configured
+`max_wait`. `EthDAPublicationFeeBlocked` already counts only the hard fee caps,
+which have no time limit.
+
 TSO runtime alerts use the current exported states `proposed`,
 `collecting_signatures`, and `collecting_p2pkh`. They detect pending signing work
 without completed signing cycles and recurring dispatch failures, timeouts, or
@@ -493,7 +511,10 @@ Funding alerts are controlled by `balanceMonitoring.enabled`:
 
 The fee-wallet gauge already exists in dogeos-core and the bundled dashboards.
 The embedded Dogecoin indexer sums canonical, non-orphaned UTXOs with
-`redeemed=false`, in satoshis, after successful block processing. It does **not**
+`redeemed=false`, in satoshis, after successful block processing. Newer images
+count only outputs paying the configured fee-wallet address; coins left on a
+retired fee wallet are reported in `fee_wallet_other_script_unredeemed_utxo_amount`
+and do not count toward the threshold. It does **not**
 deduct WP reservations or certify immediate spendability. The low-balance rule
 uses this existing inventory metric. Indexer health/lag and the missing-balance
 rule help identify observation failures. Configure `minimumDoge` to the desired
@@ -599,6 +620,12 @@ evaluation. A full window of history and a currently present series are required
 there is no additional pending window. This also alerts during a traffic-free
 window, as it does not depend on a backlog. Missing metrics are not classified as
 stalled progress; existing readiness/up alerts cover service availability.
+
+An eth-da-submitter fee-spike wait (up to 6 hours by default) also holds back the
+next AdvanceL2, so `L2BatchHeightStalled` and the Withdrawals health can fire during
+a long spike when `businessAlerts.l2BatchStallSeconds` is shorter than the wait plus
+the normal proving and adoption time. The rule keeps that page: the chain is not
+adopting batches. Raise the window if the wait should stay quiet.
 
 Where the chain can idle for longer than the window, such as a devnet, set
 `businessAlerts.l2BatchRequirePendingWork: true`. The alert then fires only if a
@@ -1009,7 +1036,9 @@ follow the recommendations in dogeos-core's
 
 - `WithdrawalBacklogAboveDALimit` (critical, 10m): adopted, unpaid withdrawals
   exceed `maxWithdrawalsPerDaTx`. A DA transaction was sealed above the limit, or
-  pay-down has stopped.
+  pay-down has stopped. On a withdrawal-processor that exports its
+  `pending_withdrawal_warn_count`, `PendingWithdrawalsAboveWarnLevel` (see
+  "Pending queues") pages instead, and this rule stays quiet.
 - `WithdrawalBacklogPastOnePayDown` (warning, 1h): the same count stays above
   `payDownCapacity`, about what one pay-down transaction clears with no deposits.
   A full deposit window pays only the reserve per transaction, so the hour allows
@@ -1038,6 +1067,42 @@ restart is a reset and a failed scrape is a gap. This needs the submitter's job
 name to contain `eth-da-submitter`; under another name the first event after
 each start is missed.
 The rules inherit the service-alert enable/pause and routing.
+
+### Pending queues
+
+Every AdvanceL2 witness hashes the remaining pending-deposit suffix and every WF
+witness the remaining pending-withdrawal suffix, so proving cost grows with both
+queues. Newer withdrawal-processor images export each queue size from the newest
+canonical replay state next to its limit. Four rules in
+`dogeos.services.pending-queues` compare the two series, following dogeos-core's
+`docs/engineering/core-health-observability.md` ("Queue sizes against their limits"):
+
+- `PendingDepositHeadroomLow` (warning, 10m): less than `depositHeadroomFraction`
+  of the protocol's pending-deposit cap (`MAX_PENDING_DEPOSITS`) is free. L2 relay
+  or AdvanceL2 adoption is lagging.
+- `PendingDepositCapReached` (critical, 10m): the queue is at the cap. No further
+  deposit can be queued until AdvanceL2 adopts deposits, and the deposit anchor
+  stops moving, so no key rotation should be approved meanwhile.
+- `PendingWithdrawalsAboveWarnLevel` (critical, 10m): adopted, unfulfilled
+  withdrawals exceed the withdrawal-processor's `pending_withdrawal_warn_count`
+  (default 4,500). The protocol has no maximum on this queue; the level is the
+  operator's. Equal to the level is normal right after a full DA transaction.
+- `PendingQueueSizesUnobserved` (warning, 10m): the withdrawal-processor exports
+  the limits but no size, because its replay snapshot has not refreshed since
+  startup. An invalid or stale snapshot is reported by
+  `WPProtocolObservationUnavailable`.
+
+The sizes are used only while the replay snapshot is valid and younger than five
+minutes (`snapshotMaxAgeSeconds`). The deposit rules read the pending count rather
+than the exported headroom, because an empty replay state publishes a zero
+headroom. Older images export neither series, and the rules stay quiet.
+
+`pendingQueueAlerts.depositHeadroomFraction` (default 0.2) sets the deposit warning.
+Once the witness-growth benchmark gives a measured pending-deposit count K for the
+deployed prover, set it to `1 - K / cap`; for withdrawals, lower the
+withdrawal-processor's `pending_withdrawal_warn_count` instead. Set the fraction in
+a values file or with `--set-json`: `--set` passes it as a string. The rules inherit
+the service-alert enable/pause and routing.
 
 ## Optional alert timing
 

@@ -277,3 +277,34 @@ tests:
       exp_annotations:
         summary: Embedded Dogecoin indexer in l1-interface has not advanced for 2 minutes.
         description: Job l1-interface instance pod-a:9000 has reported the same last synced Dogecoin block for 2 minutes. Check the indexer logs and Dogecoin RPC availability.
+- name: DogecoinWalletUnspentEntriesHigh fires on a sustained large listing
+  interval: 1m
+  input_series:
+  - series: indexer_dogecoin_wallet_unspent_entries{namespace="monitoring",job="withdrawal-processor",instance="one",role="bridge",address="nBridgeAddressPlaceholder"}
+    values: 1000001x45
+  - series: indexer_dogecoin_wallet_unspent_entries{namespace="monitoring",job="withdrawal-processor",instance="one",role="fee",address="nFeeAddressPlaceholder"}
+    values: 1000x45
+  alert_rule_test:
+  - eval_time: 35m
+    alertname: DogecoinWalletUnspentEntriesHigh
+    exp_alerts:
+    - exp_labels:
+        namespace: monitoring
+        job: withdrawal-processor
+        instance: one
+        role: bridge
+        address: nBridgeAddressPlaceholder
+        service: embedded-dogecoin-indexer
+        severity: warning
+      exp_annotations:
+        summary: A watched Dogecoin address has more than one million unspent outputs.
+        description: The last listunspent for bridge address nBridgeAddressPlaceholder in job withdrawal-processor returned 1000001 entries. Reconciliation of this address stops working at roughly 3M, and reading a listing near that size needs more than about 3 GiB of memory. A sustained climb is a dust flood; sweep the outputs before the listing reaches that size.
+- name: DogecoinWalletUnspentEntriesHigh ignores a listing at the threshold
+  interval: 1m
+  input_series:
+  - series: indexer_dogecoin_wallet_unspent_entries{namespace="monitoring",job="withdrawal-processor",instance="one",role="bridge",address="nBridgeAddressPlaceholder"}
+    values: 1000000x45
+  alert_rule_test:
+  - eval_time: 35m
+    alertname: DogecoinWalletUnspentEntriesHigh
+    exp_alerts: []
