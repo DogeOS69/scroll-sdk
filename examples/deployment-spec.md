@@ -181,8 +181,8 @@ Bridge sequencer key in `preparation.bridge.production.sequencerKms`), the
 workload roles in `infrastructure.aws.roles`, the proof and blob buckets and the
 proof token Secret. Each is selected with `action: reuse` (`configure` for the
 blob bucket). `setup aws` reads and pins them and changes no AWS resource; `setup proof-publish`
-publishes the real proof program bundle. Secret upload is a separate operator
-step in this example. Plan itself does not provision resources;
+publishes the real proof program bundle. Runtime Secrets are uploaded by the
+later `setup upload-secrets` stage. Plan itself does not provision resources;
 generated configuration does not establish runtime access.
 
 ## Public application ALBs and other ingresses

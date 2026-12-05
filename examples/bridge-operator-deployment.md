@@ -191,8 +191,9 @@ To apply the Slack Secret separately, run `scrollsdk setup monitoring-secrets
 deployment directory. It reads the environment file recorded in the plan and
 applies the Slack Secret only; Grafana still uses the store.
 
-When the deployment has a CubeSigner signer, the upload stage prints
-`setup cubesigner-policy verify-activation` as the next command. Do not run it
+When the deployment has a CubeSigner signer and every other stage has completed,
+the upload stage prints `setup cubesigner-policy verify-activation` as the next
+command. Do not run it
 yet: it reads the cluster's `protocol-context-config` ConfigMap and the signer's
 runtime Secrets, which do not exist on a new cluster at this point. `make
 install-cubesigner-signer` (section 4) prepares the runtime Secrets, runs

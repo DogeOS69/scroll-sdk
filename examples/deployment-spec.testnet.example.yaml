@@ -111,7 +111,8 @@ accounts:
   # Optional: supply your own deployer key before the first setup plan.
   # Uncomment this block and DEPLOYER_PRIVATE_KEY in deployment.env.
   # The address is derived from the key; do not put the key itself in this file.
-  # If omitted, setup genesis generates a random deployer and reuses the saved identity.
+  # If omitted, setup aws generates a random deployer; later stages, including
+  # setup genesis, reuse the saved identity.
   # deployer:
   #   privateKey: "$ENV:DEPLOYER_PRIVATE_KEY"
 
