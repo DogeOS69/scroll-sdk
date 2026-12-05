@@ -681,12 +681,12 @@ Secret-backed contact point; Prometheus/Alertmanager uses its existing Slack
 Secret reference and mounted webhook file. Policies, resource limits, storage,
 channels and thresholds remain template-owned.
 
-When the plan selects `preparation.secretUpload` and a Kubernetes context is set
-(`infrastructure.kubeContext` or `preparation.secretUpload.kubeContext`),
-`setup upload-secrets` uploads Slack to Kubernetes; with Slack enabled and no
-context, that step waits. Grafana is uploaded to the selected external store by
-the ordinary `push-secrets` step. Without `preparation.secretUpload`, use the
-dedicated command before installing or upgrading scroll-monitor:
+When a Kubernetes context is set (`infrastructure.kubeContext` or
+`preparation.secretUpload.kubeContext`), `setup upload-secrets` also uploads
+Slack to Kubernetes; with Slack enabled and no context, that step waits. Grafana
+is uploaded to the external store by the same stage's `push-secrets` step. To
+apply the Slack Secret separately, use the dedicated command before installing or
+upgrading scroll-monitor:
 
 ```bash
 scrollsdk setup monitoring-secrets \
@@ -720,8 +720,10 @@ credential discovery. See the [controller guide](../charts/dstack-controller/REA
 
 The example selects existing KMS keys for eth-da-submitter, fee-oracle and both
 sequencers, `proofAws.action: reuse` and `archive.action: configure`; none of
-these changes AWS resources. Optional `databases` and `secretUpload` operations
-authorize further changes during the stages that run them. See the matching CLI's `docs/spec-preparation.md` for their input contracts
+these changes AWS resources. `setup upload-secrets` writes runtime Secrets to AWS
+Secrets Manager under the derived prefix even without `secretUpload`; optional
+`databases` and `secretUpload` operations authorize further changes during the
+stages that run them. See the matching CLI's `docs/spec-preparation.md` for their input contracts
 and required destinations. Use the standard AWS credential provider chain for
 selected KMS operations; do not put cloud credentials in the spec.
 

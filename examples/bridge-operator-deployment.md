@@ -168,43 +168,36 @@ scrollsdk setup upload-secrets
 
 `setup signer-session` validates and reuses, or creates, the CubeSigner role
 session; an authenticated CubeSigner owner authorizes it. It writes the session
-under `secrets/`; it is not a spec value. `setup upload-secrets` always uploads
-the CubeSigner runtime Secrets. It uploads the other runtime Secrets only when
-the spec declares `preparation.secretUpload`, to the destination saved from it.
-The example specs do not declare it, so upload those Secrets explicitly:
+under `secrets/`; it is not a spec value. `setup upload-secrets` uploads all
+runtime Secrets: the CubeSigner runtime Secrets, and the others through
+`push-secrets --exclude-cubesigner`. The destination is
+`preparation.secretUpload` when the spec declares it. Otherwise, with
+`infrastructure.provider: aws` (both example specs), it uses AWS Secrets Manager
+in `infrastructure.aws.region` under the derived Secret prefix. The full upload
+includes Dogecoin RPC, Ethereum execution/beacon and Fee Oracle sampling URLs,
+monitor balance RPC, and Grafana ENV credentials. The chart's ExternalSecret
+creates the corresponding Kubernetes Secret. Configure store authentication as
+for Dogecoin. Dstack's generated controller credentials use its existing explicit
+Kubernetes publication path, with the Kubernetes context from
+`infrastructure.kubeContext` or `preparation.secretUpload.kubeContext`.
+Completed upload steps are skipped on rerun. To prepare other services while the
+signer session is pending, pass `--defer-cubesigner` to both stages, then rerun
+both without the flag to finish the signer steps.
 
-```bash
-scrollsdk setup push-secrets -N --exclude-cubesigner --provider aws \
-  --aws-region "$AWS_REGION" \
-  --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"
-```
-
-Either way, the full upload includes Dogecoin RPC, Ethereum execution/beacon and
-Fee Oracle sampling URLs, monitor balance RPC, and Grafana ENV credentials in AWS
-Secrets Manager. The chart's ExternalSecret creates the corresponding Kubernetes
-Secret. Configure store authentication as for Dogecoin. Dstack's generated
-controller credentials use its existing explicit Kubernetes publication path, so
-they need a Kubernetes context: `--kube-context` above, or with
-`preparation.secretUpload`, `infrastructure.kubeContext` or
-`preparation.secretUpload.kubeContext`. Completed upload steps are skipped on
-rerun. To prepare other services while the signer session is pending, pass
-`--defer-cubesigner` to both stages, then rerun both without the flag to finish
-the signer steps.
-
-When the plan selects `preparation.secretUpload` and a Kubernetes context is set
-(`infrastructure.kubeContext` or `preparation.secretUpload.kubeContext`),
-`setup upload-secrets` also applies the monitoring Secret. With Slack enabled and
-no context, that step waits. Without `preparation.secretUpload`, run `scrollsdk
-setup monitoring-secrets --apply --kube-context "$KUBE_CONTEXT" --namespace
-"$NAMESPACE"` from the deployment directory. It reads the environment file
-recorded in the plan. This applies the Slack Secret only; Grafana still uses the
-store.
+When a Kubernetes context is set, the same stage also applies the monitoring
+Secret (`monitoring-secrets --apply`). With Slack enabled and no context, it waits.
+To apply the Slack Secret separately, run `scrollsdk setup monitoring-secrets
+--apply --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"` from the
+deployment directory. It reads the environment file recorded in the plan and
+applies the Slack Secret only; Grafana still uses the store.
 
 When the deployment has a CubeSigner signer, the upload stage prints
-`scrollsdk setup cubesigner-policy verify-activation --dir <directory>
---kube-context <context>` as the next command. It checks the rendered signer
-values, remote attachment, Council evidence and runtime session before the
-signer is installed, and changes nothing.
+`setup cubesigner-policy verify-activation` as the next command. Do not run it
+yet: it reads the cluster's `protocol-context-config` ConfigMap and the signer's
+runtime Secrets, which do not exist on a new cluster at this point. `make
+install-cubesigner-signer` (section 4) prepares the runtime Secrets, runs
+`verify-activation` and installs the signer only if it passes. The check reads
+provider and cluster state and writes only a local activation report.
 
 After the upload stage completes, use a private runtime copy for installation.
 This keeps contract-address updates and provider reconciliation from modifying

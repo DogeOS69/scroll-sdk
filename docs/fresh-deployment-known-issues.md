@@ -26,8 +26,8 @@ A successful deployment therefore does not prove that the operator can change
 parameters later. The devnet retained a historical owner address for which its
 local deployment configuration contained no matching private key.
 
-The example leaves `OWNER_ADDR` empty. Keystore preparation (`setup aws` in the
-staged flow, or `setup gen-keystore --accounts`) prepares the deployer, and an
+The example leaves `OWNER_ADDR` empty. `setup genesis` in the staged flow (or
+`setup gen-keystore --accounts`) prepares the deployer, and an
 empty owner is filled with that address. It preserves explicitly
 configured owners. Keystore preparation, genesis generation and deployment
 preflight reject a zero/invalid owner and mismatched local keys. They report
