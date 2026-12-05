@@ -1,4 +1,5 @@
 """Bootstrap an empty default destination without overwriting UI configuration."""
+import base64
 import copy
 import json
 import os
@@ -23,6 +24,8 @@ class ContactGrafana(MemoryGrafana):
         self.policies = self.config["alertmanager_config"]["route"]
 
     def request(self, method, path, body=None, allow_missing=False):
+        if path == SEED.NOTIFICATIONS_API:
+            return None  # Before the receivers API: full configuration writes.
         if method == "PUT" and path.startswith(self.TEMPLATES):
             self.config["template_files"][path.removeprefix(self.TEMPLATES)] = body["template"]
         if path == SEED.ALERTMANAGER_CONFIG_PATH:
@@ -37,6 +40,144 @@ class ContactGrafana(MemoryGrafana):
             return [cp for r in self.config["alertmanager_config"]["receivers"]
                     for cp in r.get("grafana_managed_receiver_configs", [])]
         return super().request(method, path, body, allow_missing)
+
+
+class ReceiverGrafana(MemoryGrafana):
+    """Model Grafana 13: no full configuration write; receivers API with versions."""
+
+    RECEIVERS = SEED.NOTIFICATIONS_API + "/v1beta1/namespaces/default/receivers"
+
+    def __init__(self):
+        super().__init__()
+        self.policies = {"receiver": "empty", "group_by": ["grafana_folder", "alertname"],
+                         "routes": [{"receiver": "other", "object_matchers": [["team", "=", "other"]]}]}
+        self.receivers = {}
+        self.version = 0
+        for title, integrations in (("empty", []), ("other", [
+                {"uid": "other-slack", "type": "slack", "settings": {}, "secureFields": {"url": True}}])):
+            self.store({"apiVersion": "notifications.alerting.grafana.app/v1beta1", "kind": "Receiver",
+                        "metadata": {}, "spec": {"title": title, "integrations": integrations}})
+
+    def store(self, receiver):
+        receiver = copy.deepcopy(receiver)
+        name = base64.urlsafe_b64encode(receiver["spec"]["title"].encode()).decode().rstrip("=")
+        self.version += 1
+        receiver["metadata"].update(name=name, namespace="default", resourceVersion=str(self.version))
+        self.receivers[name] = receiver
+        return name
+
+    def request(self, method, path, body=None, allow_missing=False):
+        if path == SEED.NOTIFICATIONS_API:
+            return {"preferredVersion": {"groupVersion": "notifications.alerting.grafana.app/v1beta1",
+                                         "version": "v1beta1"}}
+        if path == SEED.ALERTMANAGER_CONFIG_PATH and method != "GET":
+            raise RuntimeError(f"Grafana {method} {path}: HTTP 404")
+        if path == self.RECEIVERS:
+            if method == "GET":
+                return {"items": copy.deepcopy(list(self.receivers.values()))}
+            assert method == "POST" and not body["metadata"].get("name")
+            assert all(r["spec"]["title"] != body["spec"]["title"] for r in self.receivers.values())
+            self.writes.append((method, path, copy.deepcopy(body)))
+            self.store(body)
+            return None
+        if path.startswith(self.RECEIVERS + "/"):
+            assert method == "PUT"
+            name = path.rsplit("/", 1)[1]
+            if body["metadata"]["resourceVersion"] != self.receivers[name]["metadata"]["resourceVersion"]:
+                raise RuntimeError(f"Grafana PUT {path}: HTTP 409")
+            self.writes.append((method, path, copy.deepcopy(body)))
+            self.store(body)
+            return None
+        if method == "GET" and path == "/api/v1/provisioning/contact-points":
+            return [dict(i, name=r["spec"]["title"]) for r in self.receivers.values()
+                    for i in r["spec"]["integrations"]]
+        return super().request(method, path, body, allow_missing)
+
+    def receiver(self, title):
+        return next(r for r in self.receivers.values() if r["spec"]["title"] == title)
+
+
+class ReceiverContactPointTests(unittest.TestCase):
+    def setUp(self):
+        self.client = ReceiverGrafana()
+        self.spec = {"defaultContactPoint": {"name": "slack-alerts"}}
+
+    def bootstrap(self, dry_run=False):
+        plan = SEED.default_contact_point_plan(self.client, self.spec)
+        SEED.seed_default_contact_point(self.client, plan, dry_run=dry_run)
+        return plan
+
+    def test_fresh_grafana_gets_empty_destination_as_root(self):
+        other = copy.deepcopy(self.client.receiver("other"))
+        plan = self.bootstrap()
+        self.assertTrue(plan["empty"])
+        self.assertEqual(self.client.receiver("slack-alerts")["spec"], {"title": "slack-alerts", "integrations": []})
+        self.assertEqual(self.client.policies["receiver"], "slack-alerts")
+        self.assertEqual(self.client.policies["routes"],
+                         [{"receiver": "other", "object_matchers": [["team", "=", "other"]]}])
+        self.assertEqual(self.client.receiver("other"), other)
+        self.assertNotIn(SEED.ALERTMANAGER_CONFIG_PATH, [w[1] for w in self.client.writes])
+        self.client.writes.clear()
+        self.bootstrap()
+        self.assertEqual(self.client.writes, [])
+
+    def test_binds_ui_slack_integration_keeping_secrets(self):
+        self.bootstrap()
+        name = self.client.store({"apiVersion": "notifications.alerting.grafana.app/v1beta1", "kind": "Receiver",
+                                  "metadata": {}, "spec": {"title": "slack-alerts", "integrations": [
+                                      {"uid": "ui-slack", "type": "slack", "settings": {"title": "Custom"},
+                                       "secureFields": {"url": True}}]}})
+        self.spec["notificationTemplate"] = {"name": "scroll-monitor", "template": "template content"}
+        self.client.writes.clear()
+        plan = self.bootstrap()
+        self.assertFalse(plan["empty"])
+        self.assertEqual([w[1] for w in self.client.writes], [f"{self.client.RECEIVERS}/{name}"])
+        self.assertEqual(self.client.receiver("slack-alerts")["spec"]["integrations"], [
+            {"uid": "ui-slack", "type": "slack", "secureFields": {"url": True},
+             "settings": {"title": "Custom", "text": '{{ template "scroll-monitor.slack.text" . }}'}}])
+        self.client.writes.clear()
+        self.bootstrap()
+        self.assertEqual(self.client.writes, [])
+
+    def test_configured_or_custom_root_receiver_is_preserved(self):
+        self.client.receivers["ZW1wdHk"]["spec"]["integrations"] = [
+            {"uid": "ops", "type": "email", "settings": {"addresses": "ops@example.invalid"}}]
+        self.bootstrap()
+        self.assertEqual(self.client.policies["receiver"], "empty")
+        self.client.policies["receiver"] = "other"
+        self.bootstrap()
+        self.assertEqual(self.client.policies["receiver"], "other")
+
+    def test_concurrent_ui_edit_is_not_overwritten(self):
+        self.bootstrap()
+        self.client.receivers["c2xhY2stYWxlcnRz"]["spec"]["integrations"] = [
+            {"uid": "ui-slack", "type": "slack", "settings": {}, "secureFields": {"url": True}}]
+        self.spec["notificationTemplate"] = {"name": "scroll-monitor"}
+        plan = SEED.default_contact_point_plan(self.client, self.spec)
+        self.client.store(self.client.receiver("slack-alerts"))  # A UI save between read and write.
+        with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
+            SEED.seed_default_contact_point(self.client, plan)
+
+    def test_full_seed_with_scoped_policies_and_dry_run(self):
+        config = dict(self.spec, folderUID="test", folderTitle="Test", groups=[],
+                      businessPodContactPoint="slack-alerts", diskContactPoint="slack-alerts",
+                      resourceContactPoint="slack-alerts",
+                      notificationTemplate={"name": "scroll-monitor", "template": "new template"})
+        SEED.seed(self.client, config, dry_run=True)
+        self.assertEqual(self.client.writes, [])
+        SEED.seed(self.client, config)
+        self.assertEqual(self.client.policies["receiver"], "slack-alerts")
+        # Three scoped branches ahead of the operator's existing route.
+        self.assertEqual([r["receiver"] for r in self.client.policies["routes"]], ["slack-alerts"] * 3 + ["other"])
+        self.client.writes.clear()
+        SEED.seed(self.client, config)
+        self.assertEqual(self.client.writes, [])
+
+    def test_unreadable_configuration_is_not_replaced(self):
+        self.client.policies = {}
+        with self.assertRaisesRegex(RuntimeError, "refusing to replace"):
+            self.bootstrap()
+        self.assertEqual(self.client.writes, [])
 
 
 class DefaultContactPointTests(unittest.TestCase):

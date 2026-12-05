@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 
 BASELINE = "__scroll_monitor_last_applied__"
 ALERTMANAGER_CONFIG_PATH = "/api/alertmanager/grafana/config/api/v1/alerts"
+NOTIFICATIONS_API = "/apis/notifications.alerting.grafana.app"
+POLICIES_PATH = "/api/v1/provisioning/policies"
 TEMPLATE_MARKER = re.compile(r"\{\{/\* scroll-monitor managed template sha256=([0-9a-f]{64}) \*/\}\}\n")
 
 
@@ -167,12 +169,77 @@ class Grafana:
         raise RuntimeError(f"Grafana {method} {path} unavailable after retries")
 
 
+def bind_template(config, integrations):
+    """Point blank Slack title/text fields at the shipped template."""
+    template = config.get("notificationTemplate")
+    if not template or not template.get("bindDefaultContactPoint", True):
+        return
+    for integration in integrations:
+        if integration.get("type") != "slack":
+            continue
+        settings = integration.setdefault("settings", {})
+        for field, definition in (("title", "title"), ("text", "text")):
+            if not (settings.get(field) or "").strip():
+                settings[field] = '{{ template "scroll-monitor.slack.' + definition + '" . }}'
+
+
+def is_bootstrap_root(name, integrations_by_receiver):
+    """Grafana's initial root receiver: grafana-default-email before 13, an empty "empty" from 13."""
+    if name == "grafana-default-email":
+        return True
+    return name == "empty" and not integrations_by_receiver.get("empty")
+
+
+def receivers_api(client):
+    """Grafana 13 removed the full Alertmanager configuration write; use its receivers API."""
+    group = client.request("GET", NOTIFICATIONS_API, allow_missing=True)
+    version = (group.get("preferredVersion") or {}).get("version") if isinstance(group, dict) else None
+    if not version:
+        return None
+    # Org 1 is the "default" namespace.
+    return (f"notifications.alerting.grafana.app/{version}",
+            f"{NOTIFICATIONS_API}/{version}/namespaces/default/receivers")
+
+
 def default_contact_point_plan(client, config):
     """Bootstrap an empty destination through the UI API, preserving integrations."""
     spec = config.get("defaultContactPoint")
     if not spec:
         return None
-    name = spec["name"]
+    api = receivers_api(client)
+    if api:
+        return receiver_contact_point_plan(client, config, spec["name"], api)
+    return legacy_contact_point_plan(client, config, spec["name"])
+
+
+def receiver_contact_point_plan(client, config, name, api):
+    api_version, path = api
+    listing = client.request("GET", path)
+    items = listing.get("items") if isinstance(listing, dict) else None
+    policies = client.request("GET", POLICIES_PATH)
+    if not isinstance(items, list) or not isinstance(policies, dict) or not policies.get("receiver"):
+        raise RuntimeError("Missing existing Grafana notification configuration; refusing to replace it")
+    by_title = {item.get("spec", {}).get("title"): item for item in items}
+    current = by_title.get(name)
+    receiver = copy.deepcopy(current) if current else {
+        "apiVersion": api_version, "kind": "Receiver", "metadata": {},
+        "spec": {"title": name, "integrations": []}}
+    integrations = receiver["spec"].setdefault("integrations", [])
+    bind_template(config, integrations)
+    route = None
+    if is_bootstrap_root(policies["receiver"],
+                         {title: item.get("spec", {}).get("integrations") for title, item in by_title.items()}):
+        route = copy.deepcopy(policies)
+        route["receiver"] = name
+    # Writes carry the read resourceVersion, so a concurrent UI edit fails
+    # with a conflict instead of being overwritten.
+    changed_receiver = receiver if receiver != current else None
+    return {"name": name, "path": path, "receiver": changed_receiver, "existing": current is not None,
+            "route": route, "changed": changed_receiver is not None or route is not None,
+            "empty": not integrations}
+
+
+def legacy_contact_point_plan(client, config, name):
     current = client.request("GET", ALERTMANAGER_CONFIG_PATH)
     updated = copy.deepcopy(current)
     am = updated.get("alertmanager_config", {}) if isinstance(updated, dict) else {}
@@ -183,17 +250,10 @@ def default_contact_point_plan(client, config):
     if receiver is None:
         receiver = {"name": name, "grafana_managed_receiver_configs": []}
         receivers.append(receiver)
-    if route["receiver"] == "grafana-default-email":
+    if is_bootstrap_root(route["receiver"],
+                         {r.get("name"): r.get("grafana_managed_receiver_configs") for r in receivers}):
         route["receiver"] = name
-    template = config.get("notificationTemplate")
-    if template and template.get("bindDefaultContactPoint", True):
-        for integration in receiver.get("grafana_managed_receiver_configs", []):
-            if integration.get("type") != "slack":
-                continue
-            settings = integration.setdefault("settings", {})
-            for field, definition in (("title", "title"), ("text", "text")):
-                if not (settings.get(field) or "").strip():
-                    settings[field] = '{{ template "scroll-monitor.slack.' + definition + '" . }}'
+    bind_template(config, receiver.get("grafana_managed_receiver_configs", []))
     # Empty receivers are valid destinations. A Slack integration is added in
     # the UI later; no dummy URL, required Slack Secret or file provenance.
     return {"name": name, "updated": updated, "changed": updated != current,
@@ -206,9 +266,19 @@ def seed_default_contact_point(client, plan, dry_run=False):
     if dry_run:
         print(f'PLAN default contact point: {plan["name"]}', flush=True)
         return
-    # The payload may contain credentials for unrelated integrations. Never
-    # log it. Grafana retains their encrypted secrets via existing secureFields.
-    client.request("POST", ALERTMANAGER_CONFIG_PATH, plan["updated"])
+    if "path" in plan:
+        receiver = plan["receiver"]
+        if receiver is not None and plan["existing"]:
+            client.request("PUT", f'{plan["path"]}/{quote(receiver["metadata"]["name"], safe="")}', receiver)
+        elif receiver is not None:
+            client.request("POST", plan["path"], receiver)
+        if plan["route"] is not None:
+            # The receiver exists now, so Grafana accepts it as the root receiver.
+            client.request("PUT", POLICIES_PATH, plan["route"])
+    else:
+        # The payload may contain credentials for unrelated integrations. Never
+        # log it. Grafana retains their encrypted secrets via existing secureFields.
+        client.request("POST", ALERTMANAGER_CONFIG_PATH, plan["updated"])
     print(f'Seeded default contact point {plan["name"]}; preserved UI integrations and custom routing', flush=True)
 
 
@@ -254,7 +324,7 @@ def seed_notification_policies(client, config, dry_run=False):
     desired = notification_routes(config)
     if not desired:
         return
-    path = "/api/v1/provisioning/policies"
+    path = POLICIES_PATH
     current = client.request("GET", path)
     if not isinstance(current, dict) or not current.get("receiver"):
         raise RuntimeError("Cannot read existing Grafana notification policy tree; refusing to replace it")
@@ -485,8 +555,9 @@ def seed(client, config, dry_run=False):
                 )
     if config.get("notificationTemplate"):
         seed_template(client, config["notificationTemplate"], dry_run)
-        # This API writes the entire Alertmanager configuration, including its
-        # template files. Refresh after seeding to avoid restoring old templates.
+        # Before Grafana 13 the bootstrap writes the entire Alertmanager
+        # configuration, including its template files. Refresh after seeding
+        # to avoid restoring old templates and to read current versions.
         default_plan = default_contact_point_plan(client, config)
     seed_default_contact_point(client, default_plan, dry_run=dry_run)
     # During dry-run the empty destination has not been created yet, but policy

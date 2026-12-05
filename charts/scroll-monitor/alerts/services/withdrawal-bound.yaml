@@ -7,9 +7,13 @@ groups:
 - name: dogeos.services.withdrawal-bound
   interval: 1m
   rules:
+  # PendingWithdrawalsAboveWarnLevel pages for the same backlog on a withdrawal-processor
+  # that exports its configured warn level, so this rule covers only older images.
   - alert: WithdrawalBacklogAboveDALimit
     timing: {"snapshotMaxAgeSeconds": 300}
-    expr: max by (namespace, job, instance) (withdrawal_processor_public_withdrawal_backlog_lower_bound and on (namespace, job, instance) __WP_WITHDRAWAL_BACKLOG_VALID__) > __WITHDRAWAL_DA_LIMIT__
+    expr: >-
+      (max by (namespace, job, instance) (withdrawal_processor_public_withdrawal_backlog_lower_bound and on (namespace, job, instance) __WP_WITHDRAWAL_BACKLOG_VALID__) > __WITHDRAWAL_DA_LIMIT__)
+      unless on (namespace, job, instance) withdrawal_processor_protocol_pending_withdrawal_warn_count
     for: 10m
     labels:
       severity: critical

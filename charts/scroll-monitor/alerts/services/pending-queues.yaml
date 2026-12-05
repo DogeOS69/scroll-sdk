@@ -1,0 +1,65 @@
+# Every AdvanceL2 witness hashes the remaining pending-deposit suffix and every WF
+# witness the remaining pending-withdrawal suffix, so proving cost grows with both
+# queues. The withdrawal-processor exports each queue size from its newest canonical
+# replay state next to the limit it is watched against; the rules compare the two
+# series, so a changed limit needs no rule edit. A size is used only while the replay
+# snapshot is valid and younger than snapshotMaxAgeSeconds; WPProtocolObservationUnavailable
+# reports an invalid or stale snapshot. Older images export neither series.
+#
+# The deposit rules read the pending count, not the exported headroom: an empty
+# replay state publishes a zero headroom with a zero count.
+groups:
+- name: dogeos.services.pending-queues
+  interval: 1m
+  rules:
+  - alert: PendingDepositHeadroomLow
+    timing: {"snapshotMaxAgeSeconds": 300}
+    expr: >-
+      max by (namespace, job, instance) (withdrawal_processor_protocol_state_pending_deposit_count and on (namespace, job, instance) __WP_REPLAY_VALID__)
+      > on (namespace, job, instance) ((1 - __DEPOSIT_HEADROOM_FRACTION__) * max by (namespace, job, instance) (withdrawal_processor_protocol_pending_deposit_cap))
+    for: 10m
+    labels:
+      severity: warning
+      service: withdrawal-processor
+    annotations:
+      summary: Pending deposits are approaching the protocol cap.
+      description: '{{ $value | printf "%.0f" }} deposits are queued but not yet adopted by AdvanceL2, leaving less than __DEPOSIT_HEADROOM_FRACTION__ of the protocol cap free. L2 relay or AdvanceL2 adoption is lagging. Check L2 proof generation and the withdrawal-processor AdvanceL2 jobs.'
+  - alert: PendingDepositCapReached
+    timing: {"snapshotMaxAgeSeconds": 300}
+    expr: >-
+      max by (namespace, job, instance) (withdrawal_processor_protocol_state_pending_deposit_count and on (namespace, job, instance) __WP_REPLAY_VALID__)
+      >= on (namespace, job, instance) max by (namespace, job, instance) (withdrawal_processor_protocol_pending_deposit_cap)
+    for: 10m
+    labels:
+      severity: critical
+      service: withdrawal-processor
+    annotations:
+      summary: Pending deposits have reached the protocol cap.
+      description: '{{ $value | printf "%.0f" }} deposits are queued, the protocol maximum. No further deposit can be queued, and AdvanceL1 transactions credit nothing until AdvanceL2 adopts deposits. The deposit anchor stops moving, so do not approve a key rotation until adoption resumes. Check L2 proof generation and the withdrawal-processor AdvanceL2 jobs.'
+  # Supersedes WithdrawalBacklogAboveDALimit on a withdrawal-processor that exports
+  # the configured level. Equal to the level is normal right after a full DA transaction.
+  - alert: PendingWithdrawalsAboveWarnLevel
+    timing: {"snapshotMaxAgeSeconds": 300}
+    expr: >-
+      max by (namespace, job, instance) (withdrawal_processor_protocol_state_unfulfilled_withdrawal_count and on (namespace, job, instance) __WP_REPLAY_VALID__)
+      > on (namespace, job, instance) max by (namespace, job, instance) (withdrawal_processor_protocol_pending_withdrawal_warn_count)
+    for: 10m
+    labels:
+      severity: critical
+      service: withdrawal-processor
+    annotations:
+      summary: Unfulfilled withdrawals exceed the withdrawal-processor's warn level.
+      description: '{{ $value | printf "%.0f" }} adopted withdrawals are unfulfilled, above the withdrawal-processor pending_withdrawal_warn_count. Either a DA transaction carried more withdrawals than the level or pay-down has stopped. Check EthDASingleBlockOverWithdrawalLimit and the eth-da-submitter limit, then withdrawal-processor AdvanceL1 jobs, TSO signing and broadcast.'
+  # The limits are published once at startup; the sizes only after the first
+  # successful replay refresh.
+  - alert: PendingQueueSizesUnobserved
+    expr: >-
+      (max by (namespace, job, instance) (withdrawal_processor_protocol_pending_deposit_cap) unless on (namespace, job, instance) withdrawal_processor_protocol_state_pending_deposit_count)
+      or (max by (namespace, job, instance) (withdrawal_processor_protocol_pending_withdrawal_warn_count) unless on (namespace, job, instance) withdrawal_processor_protocol_state_unfulfilled_withdrawal_count)
+    for: 10m
+    labels:
+      severity: warning
+      service: withdrawal-processor
+    annotations:
+      summary: Pending queue sizes are not exported.
+      description: The withdrawal-processor on {{ $labels.instance }} exports its queue limits but no queue size, so the pending queue rules cannot evaluate. Its replay snapshot has not refreshed successfully since startup. Check the withdrawal-processor log and its replay database.

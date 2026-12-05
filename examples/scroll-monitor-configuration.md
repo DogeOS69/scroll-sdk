@@ -47,8 +47,9 @@ loads the generated dstack overlay after the base file when present; see
 
 ## Default Slack destination
 
-Grafana itself creates the initial `grafana-default-email` contact point and
-notification policy. Installing a Slack contact point alone does not change that
+Grafana itself creates the initial default contact point and notification
+policy: `grafana-default-email` before Grafana 13, an empty `empty` receiver in
+Grafana 13. Installing a Slack contact point alone does not change that
 policy. The chart's existing `seed-grafana-alerts.py` Job now bootstraps the
 operator-configured default destination before importing rules and scoped routes:
 
@@ -64,8 +65,8 @@ grafanaAlerting:
 
 The example contains only configuration; the script and Job live in the chart.
 No Slack webhook or Slack Secret is required to install. The seeder creates an
-empty, UI-editable `slack-alerts` contact point and switches only the built-in
-`grafana-default-email` default to it. An empty destination sends no messages;
+empty, UI-editable `slack-alerts` contact point and switches only that built-in
+default to it. An empty destination sends no messages;
 alerts still evaluate and remain visible in Grafana. No invalid Slack integration
 or dummy webhook is created.
 

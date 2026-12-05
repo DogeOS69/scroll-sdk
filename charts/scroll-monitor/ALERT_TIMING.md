@@ -47,6 +47,7 @@ businessAlerts:
 | `rules.<AlertName>.latencySeconds` | Mean operation latency threshold; sample count requirements remain unchanged. | Positive number of seconds, including fractional seconds. |
 | `rules.<AlertName>.snapshotMaxAgeSeconds` | Freshness guard for a cached WP/TSO snapshot. | Positive number of seconds. |
 | `rules.<AlertName>.predictionSeconds` | Inode-exhaustion prediction horizon. | Positive number of seconds. |
+| `rules.<AlertName>.feeSpikeMaxWaitSeconds` | Longest deliberate fee-spike wait of the eth-da-submitter (the largest `max_wait` in `[publish].fee_spike_tiers`). Below it, a backlog that the submitter defers with reason `fee_above_normal` does not fire. | Positive number of seconds. |
 | `groupIntervals.<GroupName>` | Evaluation frequency for a rule group. | Positive duration; groups evaluated by Grafana must use multiples of its 10s scheduler interval. |
 
 Durations use one integer and unit: `s`, `m`, `h`, `d`, or `w` (for example `90m`).
@@ -203,7 +204,7 @@ rules consistent with the associated business rules.
 | Alert | Default `for` | Optional query parameters and defaults |
 | --- | --- | --- |
 | `EthDASubmitterNotReady` | `2m` | — |
-| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 3600` |
+| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 3600`, `feeSpikeMaxWaitSeconds: 21600` |
 | `EthDASubmitterFailures` | `0s` | `window: 10m` |
 | `WithdrawalInboxWorkerFailures` | `5m` | — |
 | `WithdrawalInboxWorkerStale` | `5m` | `maxAgeSeconds: 900` |
@@ -214,6 +215,7 @@ rules consistent with the associated business rules.
 | `TSONoRegisteredSigners` | `5m` | `snapshotMaxAgeSeconds: 120` |
 | `TSOSignerMetricMissing` | `5m` | `snapshotMaxAgeSeconds: 120` |
 | `DogecoinIndexerLag` | `0s` | `window: 2m` |
+| `DogecoinWalletUnspentEntriesHigh` | `30m` | — |
 | `ProtocolStateWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
 | `ReplayHeadWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
 | `L2BatchHeightStalled` | `0s` | — |
@@ -395,6 +397,17 @@ Thresholds come from `withdrawalBoundAlerts` (`maxWithdrawalsPerDaTx`, `payDownC
 | `WithdrawalBacklogUnobserved` | `10m` | `snapshotMaxAgeSeconds: 300` |
 | `AdvanceL2AdoptionDelayed` | `0s` | `window: 30m`, `snapshotMaxAgeSeconds: 120` |
 | `EthDASingleBlockOverWithdrawalLimit` | `0s` | `window: 1h` |
+
+### `dogeos.services.pending-queues` (default evaluation interval `1m`)
+
+The deposit warning threshold comes from `pendingQueueAlerts.depositHeadroomFraction`; the limits come from the withdrawal-processor's metrics.
+
+| Alert | Default `for` | Optional query parameters and defaults |
+| --- | --- | --- |
+| `PendingDepositHeadroomLow` | `10m` | `snapshotMaxAgeSeconds: 300` |
+| `PendingDepositCapReached` | `10m` | `snapshotMaxAgeSeconds: 300` |
+| `PendingWithdrawalsAboveWarnLevel` | `10m` | `snapshotMaxAgeSeconds: 300` |
+| `PendingQueueSizesUnobserved` | `10m` | — |
 
 ### `dogeos.services.withdrawal-processor` (default evaluation interval `1m`)
 
