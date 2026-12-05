@@ -6,12 +6,13 @@ A rotation replaces the bridge's attestation signer set. Devops runs the three
 
 ## 0. Deployment kit (once per deployment, not per rotation)
 
-`scrollsdk setup apply` writes the kit and pauses. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
+`scrollsdk setup signer-kit` writes the kit and `scrollsdk setup signer-kit-publish`
+pauses. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
 unchanged at an immutable https URL and put the URL and manifest SHA-256 on the
 deployment's Governance record. Save
 `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
-`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup apply`.
-Without `setup apply`, run `scrollsdk setup export-deployment-kit`, publish, then
+`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup signer-kit-publish`.
+Without a saved spec plan, run `scrollsdk setup export-deployment-kit`, publish, then
 `scrollsdk setup export-deployment-kit --published-url <https URL>`.
 A rotation does not need a new kit.
 

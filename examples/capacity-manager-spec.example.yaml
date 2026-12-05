@@ -1,5 +1,5 @@
 # Merge this section into deployment-spec.yaml, replacing its capacityManager.
-# The normal setup plan/apply prepares configuration; it does not rent GPUs.
+# The normal staged setup prepares configuration; it does not rent GPUs.
 # Imported dstack server configuration creates this project/backend.
 # make install-capacity-manager prepares the empty fleet before installing the manager.
 capacityManager:

@@ -8,8 +8,8 @@ path = ".data/doge-wallet-testnet.json"
 # Do not copy VK hashes or commitments by hand. Import producer evidence and
 # digest-pinned images, then let doge-config write the strict topology:
 #
-#   scrollsdk setup proof-aws-init
-#   scrollsdk setup proof-materials
+#   scrollsdk setup proof-tokens --secret-name <proof-secret> --aws-region <region>
+#   scrollsdk setup proof-materials --generation mock
 #   scrollsdk setup doge-config --proof-topology
 #
 # The command defaults to [proof_topology] mode="disabled",

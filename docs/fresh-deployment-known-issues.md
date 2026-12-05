@@ -26,7 +26,7 @@ A successful deployment therefore does not prove that the operator can change
 parameters later. The devnet retained a historical owner address for which its
 local deployment configuration contained no matching private key.
 
-The example leaves `OWNER_ADDR` empty. `setup gen-keystore --accounts` prepares
+The example leaves `OWNER_ADDR` empty. `setup genesis` prepares
 the deployer and fills an empty owner with that address. It preserves explicitly
 configured owners. Keystore preparation, genesis generation and deployment
 preflight reject a zero/invalid owner and mismatched local keys. They report
@@ -138,7 +138,7 @@ again.
 4. Bind Bridge context, proof materials and CubeSigner policy; publish the signer deployment kit.
 5. Regenerate DA/proof archive paths; update all retained Reth runtime values.
 6. Prepare dstack Secrets and storage, and verify monitoring collection.
-7. Run `setup proof-config-check` and `setup deployment-preflight`.
+7. Run `setup deployment-preflight`, which includes the former offline proof checks.
 8. Verify actual WF/DA progress and accepted Production proofs, then exercise
    deposits and withdrawals. Pod readiness alone is not end-to-end acceptance.
 

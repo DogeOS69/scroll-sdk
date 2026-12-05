@@ -448,15 +448,20 @@ import producer outputs and immutable image references, then initialize the
 topology:
 
 ```bash
-scrollsdk setup proof-aws-init
-scrollsdk setup proof-materials
+scrollsdk setup proof-tokens --secret-name <proof-secret> --aws-region <region>
+scrollsdk setup proof-materials --generation mock
 scrollsdk setup doge-config --proof-topology
 ```
 
-`proof-materials` prompts for the producer manifest, identity environment,
-materializer binaries, and digest-pinned image references when flags are not
-provided. It validates hashes and canonical identity encodings; it does not
-reimplement the Rust/OpenVM calculations. `doge-config` prompts for the three
+The CLI creates no AWS resources. Prepare the proof bucket, workload roles and
+token Secret with the infrastructure templates; `setup proof-tokens` only
+initializes the Secret's token values. `.data/proof-aws.json` is written by
+`setup aws` from a saved spec plan. Standalone `proof-materials` needs
+`--generation` (or `--preparation-receipt`); without it, the command resumes the
+saved plan's `proof-materials` stage. It prompts for the producer manifest,
+identity environment, materializer binaries, and digest-pinned image references
+when flags are not provided. It validates hashes and canonical identity
+encodings; it does not reimplement the Rust/OpenVM calculations. `doge-config` prompts for the three
 switches and deployment-owned endpoints. New deployments default to
 `disabled/mock/observe`.
 After initialization, prepare and validate the disabled-mode configuration,
@@ -466,7 +471,7 @@ then install it through Make:
 cp Makefile.example Makefile
 # Complete the normal bridge-init and local/KMS service-signer setup first.
 scrollsdk setup prep-charts -N
-scrollsdk setup proof-config-check --deployment-dir .
+scrollsdk setup deployment-preflight --deployment-dir .
 make reconcile-proof-services
 ```
 
@@ -481,19 +486,22 @@ jq --arg id signer-a '. + {id: $id}' signer-a/identity.json > descriptors/signer
 scrollsdk setup attestation-signer --descriptor-dir descriptors
 ```
 
-After genesis, `scrollsdk setup apply` writes the signer **deployment kit**
-(the same writer as `scrollsdk setup export-deployment-kit`) and pauses.
+In the staged spec flow, `scrollsdk setup signer-kit` writes the signer
+**deployment kit** (the same writer as `scrollsdk setup export-deployment-kit`)
+and `scrollsdk setup signer-kit-publish` pauses.
 Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
 unchanged at an immutable https URL and put the URL and manifest SHA-256 on the
 deployment's Governance record. Record it by saving
 `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
-`.scrollsdk/inputs/deployment-kit/published.json` and rerunning `setup apply`
-(standalone: `scrollsdk setup export-deployment-kit --published-url <https URL>`).
+`.scrollsdk/inputs/deployment-kit/published.json` and rerunning
+`setup signer-kit-publish` (standalone:
+`scrollsdk setup export-deployment-kit --published-url <https URL>`).
 Each signer runs `./signer.sh import <kit-dir> <manifest-sha256>`, fills its own
 RPC source sets in `attestation-signer.toml`, and runs `./signer.sh start`.
 There are no signer receipts. The deployment is not accepted until, after
-rollout, `scrollsdk setup proof-config-check --live --kube-context <context>
---namespace <namespace>` passes: every registered attestation signer polls the TSO.
+rollout, `scrollsdk setup deployment-preflight --proof-live --kube-context <context>
+--namespace <namespace>` passes: every registered attestation signer must show a
+fresh authenticated TSO poll.
 
 External signers poll TSO outbound; they need no reachable endpoint. The kit
 binds its HTTP and metrics ports to host loopback by default.
@@ -506,40 +514,35 @@ not started and WP does not publish proof work.
 An explicit real-generation preflight can be run before scheduling a GPU:
 
 ```bash
-scrollsdk setup proof-aws-init \
-  --aws-region <region> \
-  --eks-cluster <cluster> \
-  --deployment-alias <unique-deployment-instance> \
-  --namespace <namespace>
-scrollsdk setup proof-materials
+scrollsdk setup proof-materials --generation real
 scrollsdk setup doge-config --proof-topology
 scrollsdk setup prep-charts -N
 scrollsdk setup proof-topology-compile --preflight real
-scrollsdk setup proof-config-check --deployment-dir .
+scrollsdk setup deployment-preflight --deployment-dir .
 make reconcile-proof-services
 ```
 
 After selecting `mode = active`, `generation = real`, and
-`workerLaunch = external`, rerun `prep-charts`, then run `scrollsdk setup
-proof-worker --deployment-dir .` to hydrate the generated external bundle for
-the GPU host. Preflight never creates or hydrates an installable bundle.
+`workerLaunch = external`, rerun `prep-charts`. GPU Workers are started by
+[Capacity Manager](capacity-manager.md); the retired `setup proof-worker`
+bundle hydration is no longer part of the CLI. Preflight never starts a Worker.
 
 `prep-charts` embeds the compiler-rendered WP/PC native TOML and generated
-program manifests into the final Helm values. `proof-config-check` validates
+program manifests into the final Helm values. `deployment-preflight` validates
 those self-contained values and the schema-v7 deployment contract once before
 deployment. The Makefile then invokes ordinary, visible `helm upgrade -i`
 commands; it does not call back into scrollsdk or reconstruct compiler paths.
 Disabled mode keeps PC at one idle replica and projects Worker to zero replicas.
-Real/external also keeps the local Worker at zero and uses the compiler-derived
-Compose bundle on the GPU host. Active compilation replaces PC's idle config
+Real/external also keeps the local Worker at zero; Capacity Manager starts the
+external GPU Workers. Active compilation replaces PC's idle config
 with the complete compiler-rendered topology without scaling PC.
 
 The default installation check blocks proof-owned managed-block or manifest
 drift, while ordinary WP/TSO values and shared native-config drift are warnings.
-`scrollsdk setup proof-config-check` and `setup export-deployment-kit` currently
-skip the whole input configuration file's hash comparison. This check is
-temporarily disabled in the CLI so edits such as Grafana account configuration
-do not block deployment kit export. The original source hash is still recorded.
+The proof checks in `scrollsdk setup deployment-preflight` and
+`setup export-deployment-kit` currently skip the whole input configuration
+file's hash comparison. This check is temporarily disabled in the CLI so edits
+such as Grafana account configuration do not block deployment kit export. The original source hash is still recorded.
 Proof mode/generation/enforcement, generated proof artifacts, selected materials,
 and protocol-context integrity checks remain enabled.
 

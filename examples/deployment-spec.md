@@ -7,7 +7,7 @@ application Helm releases must not own the ALB lifecycle.
 Choose [deployment-spec.testnet.example.yaml](deployment-spec.testnet.example.yaml) or
 [deployment-spec.mainnet.example.yaml](deployment-spec.mainnet.example.yaml), together with
 [deployment.env.example](deployment.env.example). The spec selects deployment
-intent for `scrollsdk setup plan` / `setup apply`.
+intent for `scrollsdk setup plan` and the staged preparation commands.
 Operator inputs, automatically generated artifacts and external approval handoffs
 are described below. Enforcing-policy evidence remains a separate integration
 boundary; see the completion limits before using this starter.
@@ -100,7 +100,7 @@ For spec deployments, the default AWS Secrets Manager prefix is
 `dogeos/<eksClusterName>/<namespace>/<metadata.name>`. This separates instances in
 different clusters or namespaces without another required input. The CLI saves
 that choice in the private deployment configuration; generated ExternalSecrets,
-`apply` uploads and a later standalone `push-secrets` use the same prefix. Do not
+`setup upload-secrets` and a later standalone `push-secrets` use the same prefix. Do not
 repeat it as a command-line flag in the normal workflow.
 
 To reuse an existing store layout, set `infrastructure.aws.secretsPrefix` explicitly.
@@ -167,12 +167,12 @@ edits do not affect it. A later reviewed revision can replace the pin when it
 carries newer defaults. Install the matching published chart versions,
 or build and use the charts from that exact SDK revision locally. Plan checks
 selected binding support before querying CubeSigner or resolving proof releases.
-Apply keeps the frozen revision even if the checkout advances.
+The stage commands keep the frozen revision even if the checkout advances.
 
-Use a CLI build containing `setup plan` and `setup apply`. Check `scrollsdk setup
-plan --help` before starting. AWS, Kubernetes and the external RPCs
-referenced here already exist. PostgreSQL is needed when deploying Blockscout,
-or when explicitly selecting PostgreSQL for dstack. The SQLite example does not
+Use a CLI build containing `setup plan` and the stage commands from `setup aws`
+through `setup upload-secrets`. Check `scrollsdk setup plan --help` before
+starting. AWS, Kubernetes and the external RPCs referenced here already exist.
+PostgreSQL is needed when deploying Blockscout, or when explicitly selecting PostgreSQL for dstack. The SQLite example does not
 select Blockscout database initialization; PostgreSQL can be deferred while
 preparing the chain. AWS resources are prepared outside the CLI with your
 infrastructure templates and referenced from the spec: the five KMS signing keys
@@ -180,7 +180,7 @@ infrastructure templates and referenced from the spec: the five KMS signing keys
 Bridge sequencer key in `preparation.bridge.production.sequencerKms`), the
 workload roles in `infrastructure.aws.roles`, the proof and blob buckets and the
 proof token Secret. Each is selected with `action: reuse` (`configure` for the
-blob bucket). `setup aws` reads and pins them and changes no AWS resource; apply
+blob bucket). `setup aws` reads and pins them and changes no AWS resource; `setup proof-publish`
 publishes the real proof program bundle. Secret upload is a separate operator
 step in this example. Plan itself does not provision resources;
 generated configuration does not establish runtime access.
@@ -216,12 +216,14 @@ Set the chosen TSO ALB subnet CIDRs in
 final render. Keep `preparation.tsoAlbEdge` disabled for existing ALBs. The
 remaining internal peer restrictions and CNI enforcement still apply.
 
-Run these read-only checks from the generated deployment directory:
+`setup aws` reads the selected ALBs' subnets, security groups and DNS names, and
+`setup render` writes the target-group bindings into the production values. The
+CLI does not audit listener rules, certificates or security groups. Run these
+checks from the generated deployment directory:
 
 ```bash
-scrollsdk setup alb
-# After application installation:
-scrollsdk setup alb --require-services
+scrollsdk setup deployment-preflight
+# After application installation, check bindings, target health and reachability:
 scrollsdk test ingress --config config.toml
 ```
 
@@ -263,17 +265,17 @@ placeholders, not working identities or credentials.
 | --- | --- |
 | Infrastructure, endpoints and domains | Fill the existing ALB/listener/target-group references and EKS kubeContext as described above. Select the existing cluster/namespace, PostgreSQL host/user and the matching Dogecoin RPC. Review the public execution/beacon URLs in the selected spec; use private `deployment.env` references for authenticated providers. Select Fee Oracle Ethereum sampling independently. Set `frontend.baseDomain` once. The proof URL derives from its `proofCoordinator` subdomain and dstack ingress defaults to `dstack.<baseDomain>`; explicit endpoint overrides remain supported. |
 | Environment file | Fill the referenced environment variables, `DOGECOIN_FEE_WALLET_KEY` and `VASTAI_API_KEY`; review the three Ethereum endpoint defaults in the spec. The KMS/SQLite example does not use `DOGECOIN_SEQUENCER_KEY`, `SEQUENCER_SIGNING_KEY` or `DSTACK_DATABASE_URL`. |
-| Owner, fee-vault recipient and deployment salt | Select the owner address, an independently controlled Dogecoin P2PKH fee-vault recipient, and a unique deployment salt. Apply creates the deployer account unless the spec explicitly imports one. |
+| Owner, fee-vault recipient and deployment salt | Select the owner address, an independently controlled Dogecoin P2PKH fee-vault recipient, and a unique deployment salt. Preparation creates the deployer account unless the spec explicitly imports one. |
 | Reth image tags | The testnet example selects `dogeos69/rollup-node:tsuki-v0.14.3@sha256:83fc65bf…a961` for RPC, sequencer and bootnodes: the image Core `v0.3.0-beta.10` pins for its e2e harness, qualified for process/mock runs only. Real proving needs a separately qualified rollup-node image, so the mainnet example leaves the three tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`; pin a qualified release by digest. Review compatibility with the selected chain configuration before deployment; keep all three roles on the same release. Reth and Core use independent release versions. |
-| Bridge public keys | Select the CubeSigner role ID (and key ID for a multi-key role); plan queries the TEE public key. Apply obtains the Bridge sequencer public key from KMS and derives the fee-wallet public key from its environment WIF. Supply three recovery public keys using [Prepare the Bridge keys](#prepare-the-bridge-keys). |
+| Bridge public keys | Select the CubeSigner role ID (and key ID for a multi-key role); plan queries the TEE public key. Preparation obtains the Bridge sequencer public key from KMS and derives the fee-wallet public key from its environment WIF. Supply three recovery public keys using [Prepare the Bridge keys](#prepare-the-bridge-keys). |
 | Bridge policy | Replace `timelock: 100` with a reviewed future Dogecoin block height below 500,000,000. Attestation and recovery each select 2-of-3; funding requires 6 confirmations. Review these policies and funding budgets. The initial sequencer amount remains exactly 42,069,000 satoshis. |
-| Ethereum anchor | Keep `ethereumAnchor.blockTag: finalized` for a fresh deployment. Apply resolves and saves the finalized block hash/height with transaction index 0 before DA starts. An explicit historical `blockNumber` and `transactionIndex` pair is available for reviewed overrides; do not combine it with `blockTag`. |
+| Ethereum anchor | Keep `ethereumAnchor.blockTag: finalized` for a fresh deployment. `setup bridge-funding` resolves and saves the finalized block hash/height with transaction index 0 before DA starts. An explicit historical `blockNumber` and `transactionIndex` pair is available for reviewed overrides; do not combine it with `blockTag`. |
 | Attestation identities | Fill `bridge.attestation.signers` from approved Governance records: one `name`, `attestationPubkey` and `transportPubkey` per signer, in initial Bridge public-key order. `bridge.attestation.threshold` selects the required signatures; the member count derives from the list. No descriptor files or publicly reachable signer endpoints are required. |
 | Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.10` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
 | Workload roles and KMS keys | Fill `infrastructure.aws.roles` with the existing same-account role ARNs and each `kms.keyId` / `sequencerKms.keyId` with an existing key ARN, ID or alias. The roles must already allow their KMS signing, S3 and Secret access; the withdrawal-processor role also signs with the Bridge sequencer key. |
 | Proof resources | The example selects `preparation.proofAws: {action: reuse, publicReadMode: existing-public-s3}`: setup aws reads the existing proof bucket and token Secret metadata and writes `proof-aws.json`. Use `existing-gateway` with `publicEndpointUrl` for a gateway or CDN origin; optional `secretName` selects a nonstandard Secret. Public read access is configured outside the CLI. Access/readback still needs validation during publication. |
 | dstack credentials | Set `VASTAI_API_KEY` in the private environment file. `vastaiApiKeyEnv` names that variable; no extra key file is needed. The alternative `vastaiApiKeyFile` remains supported; choose only one. Importing credentials does not rent GPUs. |
-| Blob/proof buckets | Select two distinct bucket names; apply prepares the blob bucket as selected by `archive` and the proof bucket as selected by `proofAws`. Configure proof storage only at `proofArtifacts.s3`, and blob storage at `ethereumDa.blobArchive.s3`. The CLI derives Coordinator and Topology bucket/region/prefix/endpoint settings; repeating those fields in the spec is rejected. Proof region defaults to `infrastructure.aws.region`; set `proofArtifacts.s3.region` only for a different region. For AWS S3, omit `publicBaseUrl` to derive `https://<bucket>.s3.<region>.amazonaws.com`. Set it for a different HTTP read origin, such as a CDN or gateway; it must serve the same blob objects. Keep `keyPrefix` separate. Deriving a URL does not configure public-read permissions. Separate prefixes in one bucket are insufficient. |
+| Blob/proof buckets | Select two distinct existing buckets; `setup aws` reads the blob bucket selected by `archive` and the proof bucket selected by `proofAws`. Configure proof storage only at `proofArtifacts.s3`, and blob storage at `ethereumDa.blobArchive.s3`. The CLI derives Coordinator and Topology bucket/region/prefix/endpoint settings; repeating those fields in the spec is rejected. Proof region defaults to `infrastructure.aws.region`; set `proofArtifacts.s3.region` only for a different region. For AWS S3, omit `publicBaseUrl` to derive `https://<bucket>.s3.<region>.amazonaws.com`. Set it for a different HTTP read origin, such as a CDN or gateway; it must serve the same blob objects. Keep `keyPrefix` separate. Deriving a URL does not configure public-read permissions. Separate prefixes in one bucket are insufficient. |
 
 `bridge.recovery.timelock` is an absolute Dogecoin block height chosen for this deployment,
 not a duration or a fixed release constant. Core defines
@@ -332,7 +334,7 @@ directory**. With the layout above, `../inputs/...` resolves to the correct sibl
 directory. Absolute paths are also supported. Plan needs read access to the official
 GitHub proof release; optional `GH_TOKEN` / `GITHUB_TOKEN` supports private
 repository access and authenticated API limits. Keep tokens outside source control.
-External receipts may arrive later; apply waits when a required receipt is missing. Missing environment
+External receipts may arrive later; a stage waits when a required receipt is missing. Missing environment
 credentials also produce an actionable wait.
 
 ## Select the CubeSigner TEE identity
@@ -341,7 +343,7 @@ Set `bridge.cubesigner.identity.roleId` to the existing role ID. If the role has
 more than one key, also select `keyId`. Authenticate the `cs` CLI before planning.
 Plan queries role membership and key metadata, converts the public key to valid
 compressed SEC1 secp256k1 bytes and freezes both the role metadata and Bridge TEE
-public key. Apply reuses that resolved identity without querying CubeSigner again.
+public key. Preparation reuses that resolved identity without querying CubeSigner again.
 No private key is exported, and no session is copied into the spec.
 
 The normal example omits `bridge.cubesigner.publicKey` and `bridge.cubesigner.roles`. An
@@ -360,7 +362,7 @@ Decide who controls each key before running plan:
 | Identity | How to obtain the public input | Private material |
 | --- | --- | --- |
 | Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: reuse, keyId: <existing key>}`; setup aws reads and pins its ARN and public key. | The private key stays in AWS KMS. |
-| Dogecoin fee wallet | Apply derives and pins its public key and funding address; no spec fields are needed. | Put its compressed WIF in `DOGECOIN_FEE_WALLET_KEY` in the private environment file. |
+| Dogecoin fee wallet | `setup bridge-funding` derives and pins its public key and funding address; no spec fields are needed. | Put its compressed WIF in `DOGECOIN_FEE_WALLET_KEY` in the private environment file. |
 | Three recovery signers | Each custodian creates or selects their own key and supplies only its compressed public key. Fill the three `bridge.recovery.publicKeys` entries in the agreed order. | Each custodian retains their private key and backup; do not collect these into the deployment env file. |
 | CubeSigner TEE | Provide the role/key reference described above; plan resolves the public key. | The hosted private key stays in CubeSigner. |
 | Three attestation signers | Copy each approved Governance record's paired public keys into `bridge.attestation.signers`. | Each partner retains their signer credentials. These are separate from the recovery keys. |
@@ -408,7 +410,7 @@ For a **new** deployment, obtain a fee-wallet address:
 bridge_fee_address=$(dogecoin-cli -testnet getnewaddress)
 ```
 
-There is no fee-wallet public key to transcribe into the spec. Apply derives it
+There is no fee-wallet public key to transcribe into the spec. `setup bridge-funding` derives it
 and the funding address from the WIF below. Record the address in your private deployment records.
 When resuming an existing deployment, use its recorded addresses instead of
 calling `getnewaddress` again.
@@ -428,10 +430,10 @@ Check that the export succeeded. Using a private editor, put its contents
 into `DOGECOIN_FEE_WALLET_KEY` in your existing `deployment.env`, preserving
 the other entries. Keep that file mode `0600` and outside version control.
 Do not paste the WIF into the spec, shell commands, chat or logs. Retain the
-wallet backup; apply validates the WIF and selected network, then pins only its
+wallet backup; `setup bridge-funding` validates the WIF and selected network, then pins only its
 public key and address in `.data/bridge-fee-wallet.json`. Resume refuses a changed
 fee-wallet identity. Creating this key sends no transaction;
-wait for apply's funding instructions before making payments.
+wait for the funding instructions of `setup bridge-funding` before making payments.
 
 Custodians who already use Dogecoin Core can alternatively obtain their recovery
 public key with `getnewaddress` / `validateaddress`. They do not export their
@@ -445,71 +447,87 @@ and [dumpprivkey implementation](https://github.com/dogecoin/dogecoin/blob/v1.14
 
 ### Generate genesis first and stop
 
-When later service or Bridge inputs are not ready, start with a genesis-only plan:
-
-```bash
-scrollsdk setup plan --until genesis
-scrollsdk setup apply
-```
-
-The plan records the stopping boundary, so apply stops automatically even if
-`--until` is omitted. It prepares the real deployer account, primary L2 sequencer
-identity and Fee Oracle identity, then invokes the contracts generator and exports
-`deployment/.data/genesis.json` alongside `deployment/values/genesis.yaml`.
-The result is `status: paused` with exit code 0, not a completed deployment.
-An existing full plan can also be stopped with `scrollsdk setup apply --until genesis`.
-
-Genesis-only planning validates chain/network, genesis economics, owner and
-contract recipients, deployment salt, and the necessary identity intents. It does
-not query CubeSigner or download a proof release, and does not require signer
-public keys, recovery keys, Dogecoin RPC credentials, fee-wallet WIF, PostgreSQL,
-Vast credentials, ingress certificates, or runtime image tags. It needs a local
-SDK checkout and Docker for the contracts generator (or the explicit local
-contracts backend). KMS identities still require AWS read access: apply reads and
-pins the existing sequencer and Fee Oracle KMS keys.
-It does not provision archive/proof buckets, prepare dstack, fund wallets,
-initialize the Bridge, or install services at this boundary.
-
-After reviewing genesis, complete the remaining fields in the original spec and
-run the regular commands:
+To review genesis before the Bridge and service stages, run only the first
+stages:
 
 ```bash
 scrollsdk setup plan
-scrollsdk setup apply
+scrollsdk setup aws
+scrollsdk setup genesis
 ```
 
-Plan expands the saved genesis-only plan after full validation. It requires the
-same genesis inputs and pinned SDK revision, verifies the saved artifacts, and
-preserves all completed genesis steps and identities. Changed genesis inputs or
-modified artifacts are rejected; do not delete the deployment directory to work
-around that check. Repeating a genesis-only apply is safe and does not advance.
-For a full plan paused by an apply flag alone, resume with `setup apply` without
-the flag; no new plan is needed. Plans created by an older CLI workflow still
-require their original CLI version.
+Each stage runs only itself, so preparation stops after `setup genesis`.
+`setup aws` reads and pins the existing KMS keys and other AWS resources selected
+in the spec and prepares the identities; it creates no AWS resource.
+`setup genesis` pins the deployer, invokes the contracts generator and writes
+`deployment/.data/genesis.json` alongside `deployment/values/genesis.yaml`. It
+needs a local SDK checkout and Docker for the contracts generator (or the
+explicit local contracts backend). It does not fund wallets, initialize the
+Bridge, or install services. Continue later with `scrollsdk setup bridge-funding`
+in the same deployment directory; completed stages are not replayed.
 
-## Plan, apply and fund
+The genesis-only plan (`--until genesis`) and its reduced input set are retired
+with `setup apply`. `setup plan` validates the complete spec, including the
+CubeSigner identity and proof release, before any stage runs. Changed genesis
+inputs need a new plan; do not edit the generated files or delete the
+deployment directory to work around that. Plans created by an older CLI
+workflow still require their original CLI version.
+
+## Plan, prepare and fund
 
 ```bash
 cd /private/instance
 scrollsdk setup plan
-scrollsdk setup apply
+scrollsdk setup aws
+scrollsdk setup genesis
+scrollsdk setup bridge-funding
 ```
 
 The defaults are `deployment-spec.yaml`, optional `deployment.env`, preparation
 output `deployment/` and SDK checkout `../scroll-sdk`, relative to this working
 directory. If the SDK is elsewhere, pass `--sdk-dir /path/to/scroll-sdk` to plan.
-Custom paths remain optional overrides; apply uses the saved environment-file
-reference. See the [operator guide](bridge-operator-deployment.md) for the table.
+Custom paths remain optional overrides; the stage commands use the saved
+environment-file reference. See the [operator guide](bridge-operator-deployment.md)
+for the table and the remaining stages.
 
 Plan validates and records the chosen inputs without provisioning resources or
-sending transactions. Apply prepares identities and genesis, then waits for
-confirmed sequencer and fee-wallet outpoints. It displays both required addresses,
-amounts, the input file and a JSON input template. Using your external wallet, make the payments and record
-only the actual outpoints in:
+sending transactions. `setup aws` and `setup genesis` prepare identities and
+genesis. `setup bridge-funding` then waits for funding and writes the input file:
 
 ```text
 /private/instance/deployment/.scrollsdk/inputs/bridge-funding.json
 ```
+
+New plans use managed helper funding (`preparation.bridge.production.funding:
+helper`); the choice is frozen into the plan. `setup bridge-funding` displays a
+helper address and amount. Using your external wallet, send that amount as an
+ordinary payment; you do not construct an OP_RETURN. The amount covers the
+sequencer output, ten fee-wallet outputs, Bridge funding and both transaction
+fees. Record only the helper outpoint in the file, then rerun the same command:
+
+```json
+{
+  "helper": {
+    "txid": "REPLACE_WITH_HELPER_FUNDING_TXID",
+    "vout": "REPLACE_WITH_OUTPUT_INDEX"
+  }
+}
+```
+
+After its confirmation checks, Core broadcasts the setup transaction with the
+sequencer at output **0** and the fee-wallet outputs. The CLI derives the final
+Bridge address, invokes Core to fund it with the marked Bridge output and
+verifies that output. Helper funding pays the sequencer output to the sequencing
+key's P2PKH, so the CLI records `defaults.migrateSequencerTwoOfTwo = true`: the
+opening WF moves it to the sequencing 2-of-2. Keep `.data/bridge-helper-seed`
+private and backed up. These broadcasts are not safe to repeat; an interrupted
+one becomes `recovery-required`. Inspect the private logs and the chain before
+reconciling, and do not delete workflow state.
+
+With `preparation.bridge.production.funding: external`, `setup bridge-funding`
+instead waits for confirmed sequencer and fee-wallet outpoints. It displays both
+required addresses, amounts and a JSON template. Using your external wallet,
+make the payments and record only the actual outpoints in the same file.
 
 The displayed sequencer address is the sequencing 2-of-2,
 `P2SH(OP_2 <TEE key> <sequencing key> OP_2 OP_CHECKMULTISIG)` (Core #1768), not
@@ -518,41 +536,40 @@ output alone. The CLI rejects a payment to the sequencing key's P2PKH. The
 sequencing key must not also be the TEE key or an attestation, recovery or
 fee-wallet key.
 
-No funding file is needed while writing the spec or running plan. Apply creates
-the file as `{}` at the funding step and prints a template for the required
-entries; replace its placeholder txids and output indices with actual facts. Populate the `sequencer` and `feeWallet` objects with
-`txid` and `vout`, then rerun the same apply command. For new deployments the
-sequencer payment must be output **0**; construct it first, put fee-wallet/change
-outputs after it, and decode the funded transaction before broadcasting. A wallet
-may reorder outputs or insert change, so verify the final signed transaction too.
-Nonzero sequencer outputs are rejected. Do not change an existing outpoint index
-to pretend it is zero: an existing nonzero deployment requires a reviewed recovery
-or migration, not this fresh-deployment procedure. The CLI checks network,
-unspent status, transaction bytes, scripts, amounts and confirmations before
-using the sequencer outpoint to generate the final Bridge address.
+No funding file is needed while writing the spec or running plan. Populate the
+`sequencer` and `feeWallet` objects with `txid` and `vout`, then rerun
+`setup bridge-funding`. For new deployments make the sequencer payment output
+**0**; construct it first, put fee-wallet/change outputs after it, and decode the
+funded transaction before broadcasting. A wallet may reorder outputs or insert
+change, so verify the final signed transaction too. The CLI accepts another
+output index, but some WP builds expect output zero, so that does not establish
+compatibility. Do not change an existing outpoint index to pretend it is zero.
+The CLI checks network, unspent status, transaction bytes, scripts, amounts and
+confirmations before using the sequencer outpoint to generate the final Bridge
+address.
 
-Keep the existing wallet entries when adding the Bridge entry. The next pause requests Bridge funding. This transaction must contain the required
-zero-value OP_RETURN funding marker; an ordinary payment is insufficient. Use the
-full marker script printed by apply. Add the confirmed `bridge` outpoint to the
-same JSON file and rerun apply. Do not edit generated TOML to supply funding facts.
+Keep the existing wallet entries when adding the Bridge entry. The next wait
+requests Bridge funding. This transaction must contain the required zero-value
+OP_RETURN funding marker; an ordinary payment is insufficient. Use the full
+marker script printed by `setup bridge-funding`. Add the confirmed `bridge`
+outpoint to the same JSON file and rerun it. Do not edit generated TOML to
+supply funding facts.
 
-The Bridge portion, starting without funding, normally takes one plan plus three
-apply invocations.
-If the independent wallets are already funded and their outpoints are supplied
-before the first apply, it takes one plan plus two apply invocations. Completed
-steps and identities are preserved across these normal resumptions. Real proof
-material and partner handoffs can require additional work; these counts are not
-a guarantee that enforcing preparation finishes in four commands.
+Completed steps and identities are preserved across these normal resumptions.
+Real proof material and partner handoffs add further stages and waits; see the
+[operator guide](bridge-operator-deployment.md) for the sequence through
+`setup render`, `setup signer-session` and `setup upload-secrets`.
 
-Successful completion reports `prepared`: service configuration, genesis, Bridge
-artifacts, Secrets and the signer deployment kit are prepared. It does not mean Helm releases
-have been installed or that a running chain has passed acceptance. Owner-managed
-CubeSigner authorization/session material remains operator-owned. Apply waits
-for the deployment kit's publication to be recorded before completion.
+When every selected stage has completed, preparation reports `prepared`: service
+configuration, genesis, Bridge artifacts, Secrets and the signer deployment kit
+are prepared. It does not mean Helm releases have been installed or that a
+running chain has passed acceptance. `setup signer-kit-publish` waits for the
+deployment kit's publication to be recorded; `setup render` and
+`setup upload-secrets` can proceed while it is pending.
 
 ## Install the frontend and monitoring releases
 
-`setup apply` prepares files; it does not run Helm. From the generated deployment
+Preparation writes files; it does not run Helm. From the generated deployment
 directory, install these two releases explicitly after reviewing their values
 and uploading the referenced Secrets:
 
@@ -563,10 +580,10 @@ Before installing monitoring, complete the
 and effective source files, configure component health deadlines and heartbeat,
 restore or reconcile the existing Instatus page/component bindings, and install
 the generated private webhook Secrets. Fill `INSTATUS_API_KEY` in the private
-`deployment.env`; `setup status-page --plan/--apply` loads it automatically from
+`deployment.env`; `monitoring status-page --plan/--apply` loads it automatically from
 the saved preparation environment file, without an extra shell export.
-`setup apply` prepares the deployment;
-it does not perform the separate Instatus `setup status-page --apply` operation.
+Preparation does not perform the separate Instatus
+`monitoring status-page --apply` operation.
 Keep private bindings across rebuilds so existing incidents can be evaluated and
 recovered when fresh health evidence is available. Only set `statusPage.enabled`
 to false when deliberately opting out; otherwise a rebuild can leave old public
@@ -653,7 +670,7 @@ monitoring:
 SLACK_WEBHOOK_URL=REPLACE_WITH_SLACK_WEBHOOK_URL
 ```
 
-Apply generates `secrets/scroll-monitor-slack.yaml` with private file permissions.
+`setup render` generates `secrets/scroll-monitor-slack.yaml` with private file permissions.
 Generated monitor values reference this Secret and provision the `slack-alerts`
 Grafana contact point. Missing or placeholder webhook inputs fail secret
 preparation without printing their values. Reruns preserve the Grafana admin
@@ -663,7 +680,7 @@ Secret-backed contact point; Prometheus/Alertmanager uses its existing Slack
 Secret reference and mounted webhook file. Policies, resource limits, storage,
 channels and thresholds remain template-owned.
 
-When `preparation.secretUpload` supplies an explicit `kubeContext`, apply uploads
+When `preparation.secretUpload` supplies an explicit `kubeContext`, `setup upload-secrets` uploads
 Slack to Kubernetes; Grafana is uploaded to the selected external store by the
 ordinary `push-secrets` step. Without automatic upload, use the dedicated command before installing
 or upgrading scroll-monitor:
@@ -701,7 +718,7 @@ credential discovery. See the [controller guide](../charts/dstack-controller/REA
 The example selects existing KMS keys for eth-da-submitter, fee-oracle and both
 sequencers, `proofAws.action: reuse` and `archive.action: configure`; none of
 these changes AWS resources. Optional `databases` and `secretUpload` operations
-authorize further changes during apply. See the matching CLI's `docs/spec-preparation.md` for their input contracts
+authorize further changes during the stages that run them. See the matching CLI's `docs/spec-preparation.md` for their input contracts
 and required destinations. Use the standard AWS credential provider chain for
 selected KMS operations; do not put cloud credentials in the spec.
 
@@ -712,7 +729,7 @@ The operator selects `preparation.proofRelease.version`, for example
 `proof-release-<version>`, downloads `dogeos-proof-release-v1.json` and its
 published `.sha256`, verifies the checksum and schema, and caches the verified
 manifest by digest. The immutable plan records the manifest path, checksum and
-compiler/Worker image digests; apply uses these pins without selecting a newer
+compiler/Worker image digests; the stages use these pins without selecting a newer
 release. The checksum verifies the artifact against the publisher's release; it
 is not an independent publisher signature. No operator-generated hash is needed.
 
@@ -727,7 +744,8 @@ For an offline/private release handoff only, replace `version` with
 release owner's accompanying checksum. Supply both; do not combine them with
 `version`. This is an advanced override, not the normal first step.
 
-After generating this deployment's `.data/protocol_context.json`, apply:
+After `setup protocol-context` generates this deployment's
+`.data/protocol_context.json`, `setup proof-materials` and `setup proof-publish`:
 
 1. Runs the pinned `proof-preparation-producer` through `proof-image-tools
    --action prepare-real`. This generates the deployment-bound
@@ -738,22 +756,22 @@ After generating this deployment's `.data/protocol_context.json`, apply:
 3. Imports the validated real material into `.data/proof-materials/`, builds the
    full real topology and prepares the service configuration.
 4. Publishes the verified program bundle using the selected release and generated
-   proof-store receipt, then writes the signer deployment kit.
+   proof-store receipt. `setup signer-kit` then writes the signer deployment kit.
 
 The legacy coordinator chunk/batch/bundle collection timers are removed: they
 belong to retired Scroll services, not beta.6 Proof Coordinator. Native proof
 materialization policy remains owned by the pinned core compiler/templates.
 
-Apply then pauses for publication. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
+`setup signer-kit-publish` then pauses for publication. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
 unchanged at an immutable https URL and put the URL and manifest SHA-256 on the
 deployment's Governance record. Save
 `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
-`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup apply`; it
-records the publication and runs the final check. Signers import the kit with
+`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup signer-kit-publish`;
+it records the publication. Then run `setup render` for the final configuration. Signers import the kit with
 that SHA-256 ([signer kit README](../partner-kit/attestation-signer/README.md)).
-There are no signer receipts. After rollout, `scrollsdk setup proof-config-check
---live --kube-context <context> --namespace <namespace>` must pass: every
-registered attestation signer polls the TSO. Completed
+There are no signer receipts. After rollout, `scrollsdk setup deployment-preflight
+--proof-live --kube-context <context> --namespace <namespace>` must pass: every
+registered attestation signer must show a fresh authenticated TSO poll. Completed
 AWS/proving/publication steps are not replayed on resume. Do not edit generated
 TOML or the saved plan.
 

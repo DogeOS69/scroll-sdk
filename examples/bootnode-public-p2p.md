@@ -110,11 +110,12 @@ migration restrictions before changing NLB annotations.
 
 ## Preparation and installation (service mode)
 
-Run the normal `scrollsdk setup plan` and `scrollsdk setup apply` workflow. No
-`setup bootnode-public-p2p` command is used for service mode; it now updates independent NLB bindings only.
+Run the normal `scrollsdk setup plan` and staged preparation workflow through
+`setup render`. No separate command is used for service mode.
 Generation saves the intent in `.data/doge-config.toml` and projects it into
 `values/l2-reth-bootnode-production-<index>.yaml`. `setup prep-charts`, including
-apply's chart stage, re-applies that intent without replacing the node identity.
+the chart steps of the staged preparation, re-applies that intent without
+replacing the node identity.
 
 An explicit list owns exposure for all bootnodes: omitted or disabled indices
 get `reth.p2pExternal.enabled: false`. An empty list disables all public bootnodes.

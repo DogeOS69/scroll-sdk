@@ -1,8 +1,8 @@
 # Bridge operator deployment sequence
 
 This is the spec-based AWS deployment workflow. It separates preparation,
-external handoffs, installation, and acceptance. `setup apply` does not install
-Helm releases or rent GPUs. A `waiting` result or healthy Pods is not acceptance.
+external handoffs, installation, and acceptance. `setup plan` and the staged
+preparation commands do not install Helm releases or rent GPUs. A `waiting` result or healthy Pods is not acceptance.
 Use the matching SDK and CLI revisions; the monitor external-store path requires
 scroll-monitor 0.1.44-dogeos to be published, or a build of the matching local chart.
 
@@ -24,33 +24,59 @@ there as `deployment-spec.yaml` and `deployment.env`. Keep permissions private.
 
 Do not hand-fill KMS-derived addresses/public keys, fee-wallet public key,
 compiler identity, proof manifest checksum, genesis, or generated resource ARN
-records. Apply derives them. Grafana needs no initial password input: it generates
+records. Preparation derives them. Grafana needs no initial password input: it generates
 one and puts it through the same external-secret-store flow as Dogecoin.
 See [the spec reference](deployment-spec.md) for field semantics and key custody.
 
-Run `plan` and `apply` from your private working directory. Keep the SDK checkout
+Run `setup plan` and the stage commands from your private working directory. Keep the SDK checkout
 as its sibling `../scroll-sdk`, or override `--sdk-dir` once when planning. Set `AWS_PROFILE`,
 `AWS_REGION`, `KUBE_CONTEXT` and `NAMESPACE` to the reviewed spec values. Do not source deployment.env: the CLI parses it as literal data.
 All releases, including dstack and capacity-manager, use `infrastructure.namespace`
 (default `default`). The generated Makefile uses this as `NAMESPACE`.
 
-## 2. Plan once; resume apply at external waits
+## 2. Plan once; run each stage and resume at external waits
 
-To generate and review genesis before completing the rest of the deployment
-inputs, use `scrollsdk setup plan --until genesis`, then `scrollsdk setup apply`.
-This prepares only the required deployer, primary sequencer and Fee Oracle
-identities and the contracts artifacts. KMS-backed identities select existing
-keys and roles; the CLI reads them and creates no AWS resource. Apply returns `paused` after writing `deployment/.data/genesis.json`;
-it does not continue into Bridge initialization or service installation.
-See [Generate genesis first and stop](deployment-spec.md#generate-genesis-first-and-stop)
-for required inputs and how to expand the plan later without regenerating genesis.
+`setup plan` saves the plan. Each stage command then runs only its own stage,
+checks that the earlier stages completed, and stops at an external wait. It
+never runs another stage for you. Each command prints the next one
+(`Continue with: ...`); stages with no steps selected by the plan are skipped.
+`setup apply` and its `--until` flag are retired.
 
-For the complete preparation flow:
+To generate and review genesis before completing the rest of the deployment,
+run only the first stages and stop:
 
 ```bash
 scrollsdk setup plan
-scrollsdk setup apply
+scrollsdk setup aws
+scrollsdk setup genesis
 ```
+
+`setup aws` reads the existing KMS keys, workload roles, buckets and other
+resources selected in the spec, prepares the local identities and pins them;
+the CLI creates no AWS resource. `setup genesis` writes
+`deployment/.data/genesis.json` and `deployment/values/genesis.yaml`, then stops;
+it does not continue into Bridge funding or service installation.
+See [Generate genesis first and stop](deployment-spec.md#generate-genesis-first-and-stop).
+
+The complete preparation sequence is:
+
+```bash
+scrollsdk setup plan
+scrollsdk setup aws
+scrollsdk setup genesis
+scrollsdk setup bridge-funding
+scrollsdk setup protocol-context
+scrollsdk setup proof-materials
+scrollsdk setup policy-prepare
+scrollsdk setup proof-publish
+scrollsdk setup signer-kit
+scrollsdk setup signer-kit-publish
+scrollsdk setup render
+```
+
+The session and Secret upload stages follow in section 3. The CLI's
+[staged preparation reference](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/spec-preparation.md#commands)
+describes each stage and its boundary.
 
 The conventional paths are relative to the current working directory:
 
@@ -60,79 +86,114 @@ The conventional paths are relative to the current working directory:
 | Private environment | `deployment.env`, when present | `plan --env-file <file>` |
 | SDK checkout | `../scroll-sdk` | `plan --sdk-dir <directory>` |
 | Preparation output | `deployment/` | `plan --output <directory>` |
-| Saved plan to apply | `deployment/` | `apply --dir <directory>` (also `--deployment-dir`) |
+| Saved plan | `deployment/` | Any stage: `--dir <directory>` (also `--deployment-dir`) |
 
-Apply reuses the environment file recorded by plan. If the default file is absent,
-export the required variables in the process environment. An explicitly selected
-missing environment file is an error. Paths do not need to be repeated on resume.
+Stage commands reuse the environment file recorded by plan. If the default file
+is absent, export the required variables in the process environment. An
+explicitly selected missing environment file is an error. Paths do not need to
+be repeated on resume, except a custom plan output, which needs the matching
+`--dir` on each stage.
 
-Review the plan's selected AWS operations before apply. Production mode does not
-sign or broadcast funding payments on the operator's behalf.
+Review the plan's listed steps before running the stages. Production mode does
+not sign or broadcast the operator's own funding payment.
 
-1. At the wallet-funding wait, use the printed addresses and amounts. The
-   sequencer address is the sequencing 2-of-2 of the TEE key and the sequencing
-   key (a P2SH address), not the sequencing key's own address. Fund the
-   initial sequencer with exactly 0.42069 DOGE **at output vout 0**. Fund the fee
-   wallet separately or place it later in that transaction. Keep change after the
-   sequencer output. Inspect the final signed transaction before broadcasting;
-   wallet output reordering is not an acceptable substitute for verification.
-   Record real `sequencer` and `feeWallet` txid/vout pairs in the generated
-   `.scrollsdk/inputs/bridge-funding.json` and wait for the required confirmations.
-2. Run the same `setup apply` again. It validates funding and derives the final
-   Bridge address. Fund that address with the required amount and exact OP_RETURN
-   marker printed by apply. Add the `bridge` outpoint to the same JSON file,
-   preserving the wallet entries, then wait for confirmations. This output is
-   the opening WF's custody and every later WF spends its parent's single
-   custody output, so send the full initial Bridge balance in this one output.
-3. Run the same `setup apply` again. It generates genesis and Bridge-bound real
-   proof materials, publishes them, prepares Secrets and writes the signer
-   deployment kit.
-4. Publish the kit directory (`deployment-kit-k-<12 hex>/`) unchanged at an
-   immutable https URL and put the URL and manifest SHA-256 on the deployment's
-   Governance record. Save `{"url": "<https URL>", "manifest_sha256": "<sha>"}`
-   as `.scrollsdk/inputs/deployment-kit/published.json` and run the same apply
-   again. Signers import the kit with that SHA-256 and start.
+1. New plans use managed helper funding by default
+   (`preparation.bridge.production.funding: helper`). At the first
+   `setup bridge-funding` wait, send the displayed amount to the displayed helper
+   address as an ordinary payment; you do not construct an OP_RETURN. The amount
+   covers the sequencer output, ten fee-wallet outputs, Bridge funding and both
+   transaction fees; your own payment's fee is extra. Record only the helper
+   outpoint in the generated `.scrollsdk/inputs/bridge-funding.json` as
+   `{"helper": {"txid": "<txid>", "vout": <output index>}}` and wait for the
+   required confirmations.
+2. Run `setup bridge-funding` again. After its confirmation checks, Core
+   broadcasts the setup transaction (the sequencer at **vout 0** and the
+   fee-wallet outputs), the CLI derives the final Bridge address, and Core funds
+   it with the marked Bridge output, which the CLI verifies. This output is the
+   opening WF's custody. Keep `.data/bridge-helper-seed` private and backed up.
+   These are broadcasts: an interrupted one becomes `recovery-required`; inspect
+   the logs and the chain before reconciling, and do not delete workflow state.
+3. Run `setup protocol-context`, `setup proof-materials`, `setup policy-prepare`
+   and `setup proof-publish`. They generate the protocol context and the
+   Bridge-bound real proof materials, prepare the CubeSigner policy handoff and
+   publish the proof bundle. Follow the CLI's
+   [CubeSigner preparation](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/cubesigner-preparation.md)
+   guide for the policy import.
+4. For an enforcing deployment, `setup signer-kit` writes the signer deployment
+   kit and `setup signer-kit-publish` then pauses: publish the kit directory (`deployment-kit-k-<12 hex>/`)
+   unchanged at an immutable https URL and put the URL and manifest SHA-256 on
+   the deployment's Governance record. Save
+   `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
+   `.scrollsdk/inputs/deployment-kit/published.json` and run
+   `setup signer-kit-publish` again. Signers import the kit with that SHA-256
+   and start.
+5. `setup render` regenerates the final configuration and private Secrets. It
+   creates no remote session and installs nothing.
 
-The two wallet/Bridge funding waits normally mean **one plan plus three apply
-invocations to reach the kit publication**, then another apply once it is
-recorded. There can be further waits. Do not count these as a guarantee of five
-commands to deploy the chain. Preserve the saved plan; changed intent needs a
-new reviewed plan, not edits to generated TOML or frozen state.
+With `preparation.bridge.production.funding: external`, the operator funds the
+wallets and the Bridge instead. Fund the initial sequencer with exactly
+0.42069 DOGE **at output vout 0**. The sequencer address is the sequencing 2-of-2
+of the TEE key and the sequencing key (a P2SH address), not the sequencing key's
+own address. Fund the fee wallet separately or later in that transaction, keep
+change after the sequencer output, and inspect the final signed transaction
+before broadcasting. Record the real `sequencer` and `feeWallet` outpoints in
+the same JSON file and rerun `setup bridge-funding`. It then prints the final
+Bridge address, amount and exact OP_RETURN marker. Send the full initial Bridge
+balance in that one marked output, add the `bridge` outpoint to the file while
+preserving the wallet entries, and rerun `setup bridge-funding`.
 
-## 3. Prepare an installation directory and upload Secrets
+Each stage returns when it completes or waits; a wait exits with code 2. The
+funding and kit publication waits above are the normal ones, but there can be
+others. Preserve the saved plan; changed intent needs a new reviewed plan, not
+edits to generated TOML or frozen state.
 
-After apply reports `prepared`, use a private runtime copy for installation. This keeps contract-address updates and provider reconciliation
-from modifying the preparation workflow's fingerprinted files. Create it only
-once; do not overwrite an existing runtime directory on resume:
+## 3. Create the signer session, upload Secrets and prepare an installation directory
+
+Create the deployment namespace before uploading, rather than waiting for the
+later Helm installation. Then run the remaining stages from the private working
+directory:
+
+```bash
+kubectl --context "$KUBE_CONTEXT" create namespace "$NAMESPACE" \
+  --dry-run=client -o yaml | kubectl --context "$KUBE_CONTEXT" apply -f -
+scrollsdk setup signer-session   # when the plan selects it
+scrollsdk setup upload-secrets
+```
+
+`setup signer-session` validates and reuses, or creates, the CubeSigner role
+session; an authenticated CubeSigner owner authorizes it. It writes the session
+under `secrets/`; it is not a spec value. `setup upload-secrets` uploads to the
+destination saved from `preparation.secretUpload`. Full upload includes Dogecoin
+RPC, Ethereum execution/beacon and Fee Oracle sampling URLs, monitor balance RPC,
+and Grafana ENV credentials in AWS Secrets Manager. The chart's ExternalSecret
+creates the corresponding Kubernetes Secret. Configure store authentication as
+for Dogecoin. Dstack's generated controller credentials use its existing explicit
+Kubernetes publication path, so the saved destination needs an explicit
+`kubeContext`. Completed upload steps are skipped on rerun. To prepare other
+services while the signer session is pending, pass `--defer-cubesigner` to both
+stages, then rerun both without the flag to finish the signer steps.
+
+When `preparation.secretUpload` sets `kubeContext`, upload also applies the
+Slack Secret if Slack is enabled. Otherwise run `scrollsdk setup monitoring-secrets
+--apply --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"` from the
+deployment directory. It reads the environment file recorded in the plan. This
+applies the Slack Secret only; Grafana still uses the store.
+
+After the upload stage completes, use a private runtime copy for installation.
+This keeps contract-address updates and provider reconciliation from modifying
+the preparation workflow's fingerprinted files. Create it only once; do not
+overwrite an existing runtime directory on resume:
 
 ```bash
 test ! -e runtime
 cp -a deployment runtime
 cd runtime
-scrollsdk setup cubesigner-refresh -N --doge-config .data/doge-config.toml
-kubectl --context "$KUBE_CONTEXT" create namespace "$NAMESPACE" \
-  --dry-run=client -o yaml | kubectl --context "$KUBE_CONTEXT" apply -f -
-scrollsdk setup push-secrets -N --provider aws \
-  --aws-region "$AWS_REGION" \
-  --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"
 ```
 
-An authenticated CubeSigner owner authorizes the session. The command writes it
-under `secrets/`; it is not a spec value. Full push includes Dogecoin RPC, Ethereum
-execution/beacon and Fee Oracle sampling URLs, monitor balance RPC, and Grafana
-ENV credentials in AWS Secrets Manager. The chart's ExternalSecret
-creates the corresponding Kubernetes Secret. Configure store authentication as
-for Dogecoin. Dstack's generated controller credentials use its existing explicit
-Kubernetes publication path, so the context/namespace flags are required.
-For this combined upload, `--namespace` selects the dstack Secret destination;
-the other service secrets go to the selected AWS/Vault store. Create the deployment
-namespace before uploading, rather than waiting for the later Helm installation.
-If `preparation.secretUpload` already completed, do not upload again needlessly.
-
-If Slack is enabled, also run `scrollsdk setup monitoring-secrets --apply
---kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"`. It reads the environment
-file recorded in the copied plan. This applies the Slack Secret only; Grafana
-still uses the store.
+To replace an expired session on a running non-mainnet transport-mode signer,
+use `scrollsdk cubesigner refresh-session -N --doge-config .data/doge-config.toml`
+and `scrollsdk setup push-secrets --cubesigner-only -N`, following the CLI's
+[session recovery steps](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/spec-preparation.md#commands).
 
 ## 4. Install base services, then contracts, then bridge services
 
@@ -257,35 +318,34 @@ access is explicitly required, configure and enable `grafana.ingress` in
 `values/scroll-monitor-production.yaml` or `ingress` in
 `values/dogecoin-production.yaml`. Generation preserves those operator choices.
 
-## 5. Start the selected GPU worker and collect partner evidence
+## 5. Start GPU capacity and collect partner evidence
+
+GPU proof workers run through Capacity Manager. Declare `capacityManager` in the
+spec; preparation generates its values and fleet definitions without renting a
+GPU. After the proof coordinator and dstack controller are installed, review the
+generated values and install the manager explicitly, as described in
+[Capacity Manager](capacity-manager.md):
 
 ```bash
-scrollsdk setup proof-worker
+make install-capacity-manager
+scrollsdk capacity-manager status --kube-context "$KUBE_CONTEXT"
 ```
 
-`proof-worker`, `proof-config-check` and `monitoring-secrets` default to the
-current deployment directory (`.`); `--deployment-dir` is only an override.
-Use the exact bundle path, bundle ID and resource paths reported by this command.
-On a compatible GPU host, verify the transferred bundle, then use its launcher:
+There is no manual rental session or standalone worker bundle; the retired
+`setup proof-worker`, `setup proof-worker-check` and `setup proof-workers`
+commands are no longer part of the CLI. `setup proof-materials` already checks
+the digest-pinned CUDA Worker image without a GPU. Do not destroy the
+controller/cluster before confirming all rented resources are gone.
 
-```bash
-scrollsdk setup proof-worker-check --bundle-dir "$WORKER_BUNDLE_DIR" \
-  --expected-bundle-id "$WORKER_BUNDLE_ID"
-cd "$WORKER_BUNDLE_DIR"
-./prover-worker-compose config --quiet
-./prover-worker-compose up -d prover-worker
-```
-
-For dstack-managed GPUs, declare `capacityManager` in the spec and follow
-[Capacity Manager](capacity-manager.md); the retired `setup proof-workers`
-commands are no longer part of the CLI. Do not destroy the controller/cluster
-before confirming all rented resources are gone.
+`capacity-manager`, `deployment-preflight` and `monitoring-secrets` default to
+the current deployment directory (`.`); `--deployment-dir` is only an override.
 
 Partner operators follow [the signer guide](../partner-kit/attestation-signer/README.md)
 and import the published deployment kit. After rollout, run
-`scrollsdk setup proof-config-check --live --kube-context <context> --namespace <namespace>`.
-It passes only when every registered attestation signer polls the TSO; the
-deployment is not accepted until it does.
+`scrollsdk setup deployment-preflight --proof-live --kube-context <context> --namespace <namespace>`.
+It requires the published kit and a fresh authenticated TSO poll from every
+registered attestation signer; the deployment is not accepted until it passes.
+See the CLI's [deployment preflight](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/deployment-preflight.md).
 
 ## 6. Acceptance criteria
 

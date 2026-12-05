@@ -58,8 +58,8 @@ and [Bitnami Redis optional command/args overrides](https://github.com/bitnami/c
    service secret mappings; verify the generated values. If managing secrets
    outside that command, set `externalSecrets.<name>.secretRegion` yourself.
    The Secrets Manager region is independent of a signer's KMS key region.
-3. `setup proof-aws-init` records the proof secret name/region and workload IRSA
-   identities in `.data/proof-aws.json`. `setup prep-charts` projects these facts
+3. `setup aws` reads the externally prepared proof secret and workload roles and
+   records the secret name/region and IRSA identities in `.data/proof-aws.json`. `setup prep-charts` projects these facts
    into both proof-coordinator and `withdrawal-proof-token`. Do not put the
    proof-work token into the ordinary withdrawal-processor service secret.
 4. For fee-oracle KMS mode, `prep-charts` selects `aws_kms`, supplies the key
@@ -99,5 +99,5 @@ Helm rendering for all seven services was also checked during this review,
 but no additional test script is retained in examples. These checks do not
 resolve Secrets Manager/KMS, launch binaries, or prove runtime readiness.
 Normal generated-artifact validation
-(`scrollsdk setup proof-config-check --deployment-dir .`) and deployment
+(`scrollsdk setup deployment-preflight --deployment-dir .`) and deployment
 health checks are still required.

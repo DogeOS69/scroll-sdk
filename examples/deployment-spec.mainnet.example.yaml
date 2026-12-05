@@ -1,8 +1,9 @@
 # Deployment intent for a MAINNET with active / real / enforce proofs.
 # See deployment-spec.md and copy deployment.env.example outside this checkout.
 # Bridge uses the beta.6 production outpoint flow. Real material handoffs are
-# required; apply writes the signer deployment kit, then waits until its
-# publication is recorded in .scrollsdk/inputs/deployment-kit/published.json.
+# required; setup signer-kit writes the signer deployment kit, then
+# setup signer-kit-publish waits until its publication is recorded in
+# .scrollsdk/inputs/deployment-kit/published.json.
 # Replace REPLACE_WITH_*, TODO_*, *.example.invalid and the marked numeric inputs.
 # This file contains no private keys, signer sessions or working credentials.
 version: "1.0"
@@ -101,10 +102,10 @@ network:
 accounts:
   owner:
     address: "$ENV:OWNER_ADDRESS"
-  # Optional: supply your own deployer key before the first setup plan/apply.
+  # Optional: supply your own deployer key before the first setup plan.
   # Uncomment this block and DEPLOYER_PRIVATE_KEY in deployment.env.
   # The address is derived from the key; do not put the key itself in this file.
-  # If omitted, apply generates a random deployer and reuses the saved identity.
+  # If omitted, setup genesis generates a random deployer and reuses the saved identity.
   # deployer:
   #   privateKey: "$ENV:DEPLOYER_PRIVATE_KEY"
 
@@ -330,7 +331,7 @@ proofTopology:
   active:
     profile: real_scroll_withdrawal_full_topology
     workerLaunch: external
-    # Apply fills identities and resource paths from the validated real receipt.
+    # setup proof-materials fills identities and resource paths from the validated real receipt.
     # Block witnesses come from the SDK's internal Reth RPC service.
     realScroll:
       chunkWitnessSource: rpc
@@ -338,7 +339,7 @@ proofTopology:
 
 # Core capacity-manager owns the external real Workers; see capacity-manager.md
 # and capacity-manager-spec.example.yaml for the AWS and GCP alternatives.
-# setup apply declares capacity only and rents no GPU during preparation;
+# Preparation declares capacity only and rents no GPU;
 # make install-capacity-manager prepares the empty fleet before the manager.
 capacityManager:
   image:
@@ -386,7 +387,7 @@ preparation:
   bridge:
     mode: production
     image: dogeos69/bridge-genesis-tools@sha256:72310b85ad52ec47d6385591a0e26ea5e13cca13a325c46fe6b093dbe8bb6c70
-    # Apply creates the funding input at the default path when payments are needed.
+    # setup bridge-funding creates the funding input at the default path when payments are needed.
     production:
       # Existing KMS key for the Dogecoin Bridge sequencer, separate from the L2
       # Reth sequencer keys. setup aws pins its ARN and public key; the
@@ -394,9 +395,9 @@ preparation:
       sequencerKms: {action: reuse, keyId: alias/REPLACE_WITH_BRIDGE_SEQUENCER_KMS_KEY}
       # The spec selects KMS for the sequencer only; the fee wallet remains local.
       # Set DOGECOIN_FEE_WALLET_KEY in private deployment.env only.
-      # Apply derives and pins the fee-wallet public key and funding address.
+      # setup bridge-funding derives and pins the fee-wallet public key and funding address.
       ethereumAnchor:
-        # Apply queries the finalized Ethereum block once and records the exact
+        # setup bridge-funding queries the finalized Ethereum block once and records the exact
         # hash/height with transactionIndex 0. Resumes reuse the saved boundary.
         blockTag: finalized
   dstack:
@@ -423,8 +424,8 @@ preparation:
   # region and changes nothing. Its policy (DA submitter writes, public blob
   # reads for external signers, no anonymous writes) is configured outside the CLI.
   archive: {action: configure}
-  # Apply writes the signer deployment kit, then waits until its publication is
-  # recorded before the final enforcing check.
+  # setup signer-kit writes the signer deployment kit; setup signer-kit-publish
+  # waits until its publication is recorded before the final render.
   # No Secret upload or paid Worker launch is selected.
 
 # Enable after filling SLACK_WEBHOOK_URL in private deployment.env.
