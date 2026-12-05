@@ -6,14 +6,14 @@
 {{- $generated := $status.generated | default dict }}
 {{- $catalog := $status.catalog | default dict }}
 {{- if or (not (has (int ($generated.version | default 0)) (list 1 2 3))) (empty $catalog.components) }}
-{{- fail "statusPage.enabled requires generated configuration: run scrollsdk setup status-page or setup prep-charts first" }}
+{{- fail "statusPage.enabled requires generated configuration: run scrollsdk setup render (or setup prep-charts) first" }}
 {{- end }}
 {{- if or (ne $status.environment $generated.environment) (ne $status.environment $catalog.environment) }}
 {{- fail "statusPage environment differs from the generated catalog; regenerate for this deployment" }}
 {{- end }}
 {{- $groups := dict "mainnet" "Mainnet" "testnet" "Testnet" "devnet" "Devnet" }}
 {{- if or (not (hasKey $groups $status.environment)) (ne ($catalog.groupName | default "") (get $groups $status.environment)) }}
-{{- fail "statusPage requires a matching shared-page network group; regenerate with scrollsdk setup status-page" }}
+{{- fail "statusPage requires a matching shared-page network group; regenerate with scrollsdk setup render (or setup prep-charts)" }}
 {{- end }}
 {{- if and (lt (int $generated.version) 3) (not .Values.grafana.enabled) }}
 {{- fail "statusPage requires bundled Grafana" }}
@@ -30,7 +30,7 @@
 {{- end }}
 {{- end }}
 {{- if or (empty $publication) (ne (toJson $expectedInputs) (toJson $actualInputs)) (ne (toJson $publication.provisioning) (toJson $provisioning)) }}
-{{- fail "statusPage component publication changed; rerun scrollsdk setup status-page" }}
+{{- fail "statusPage component publication changed; regenerate with scrollsdk setup render (or setup prep-charts)" }}
 {{- end }}
 {{- if or (ne (int $publication.orgId) (int $status.grafana.orgId)) (ne $publication.datasourceUid .Values.monitoring.datasources.prometheus.uid) }}
 {{- fail "statusPage Grafana organization or datasource changed; regenerate" }}
@@ -64,7 +64,7 @@
 {{- if eq $component.mode "automatic" }}
 {{- $binding := get ($generated.componentBindings | default dict) $key | default dict }}
 {{- if or (empty $binding.componentId) (ne ($binding.pageId | default "") $status.instatus.pageId) (ne ($binding.componentId | default "") (get $status.instatus.componentIds $key | default "")) }}
-{{- fail (printf "statusPage automatic component %s requires its own applied webhook binding; run setup status-page --apply --create-webhook" $key) }}
+{{- fail (printf "statusPage automatic component %s requires its own applied webhook binding; run scrollsdk monitoring status-page --apply --create-webhook" $key) }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -72,15 +72,15 @@
 {{- $env := get (.Values.grafana.envValueFrom | default dict) "INSTATUS_GRAFANA_WEBHOOK_URL" | default dict }}
 {{- $provisioning := get (.Values.grafana.alerting | default dict) "instatus-contact-points.yaml" | default dict }}
 {{- if or (ne (toJson $env) (toJson $generated.env)) (ne (toJson $provisioning) (toJson $generated.provisioning)) }}
-{{- fail "statusPage native Grafana configuration differs from generation; rerun scrollsdk setup status-page" }}
+{{- fail "statusPage native Grafana configuration differs from generation; regenerate with scrollsdk setup render (or setup prep-charts)" }}
 {{- end }}
 {{- if ne (toJson $env.secretKeyRef) (toJson $status.grafana.webhookSecretRef) }}
-{{- fail "statusPage Secret reference changed; rerun scrollsdk setup status-page" }}
+{{- fail "statusPage Secret reference changed; regenerate with scrollsdk setup render (or setup prep-charts)" }}
 {{- end }}
 {{- $point := first $provisioning.contactPoints }}
 {{- $receiver := first $point.receivers }}
 {{- if or (ne (int $point.orgId) (int $status.grafana.orgId)) (ne $point.name $status.grafana.contactPointName) (ne $receiver.uid $status.grafana.receiverUid) }}
-{{- fail "statusPage Grafana identity changed; rerun scrollsdk setup status-page" }}
+{{- fail "statusPage Grafana identity changed; regenerate with scrollsdk setup render (or setup prep-charts)" }}
 {{- end }}
 {{- end }}
 apiVersion: v1

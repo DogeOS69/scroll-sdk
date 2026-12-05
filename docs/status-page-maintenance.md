@@ -19,7 +19,8 @@ statusPage:
 Times must be valid UTC timestamps with seconds and `Z`; YAML strings must be
 quoted. Component keys belong to this deployment's network. Overlapping windows
 remain suppressed until every applicable window has ended. Generate the values
-with `setup status-page` and deploy scroll-monitor **before** maintenance starts.
+with `setup render` (or `setup prep-charts` for an existing deployment) and deploy
+scroll-monitor **before** maintenance starts.
 There is no deployment or business-image operation in this setting.
 
 During a window, the verifier sends neither incident creation nor recovery for

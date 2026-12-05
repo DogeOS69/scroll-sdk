@@ -42,19 +42,28 @@ printed `allowed_next_bridge_script_hashes` line under `[rotation_policy]` in
 `attestation-signer.toml`, then runs `./signer.sh start` and `./signer.sh check`.
 Restart one signer at a time so at least M stay up.
 
-## 4. Register, check, send
+## 4. Register, check, fund, send
 
 ```bash
 scrollsdk bridge rotation register rotation-export.json --dir ./deployment
 scrollsdk bridge rotation online   rotation-export.json --dir ./deployment
-scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --preview
-scrollsdk bridge rotation send     rotation-export.json --dir ./deployment
+# Fund the liveness output (see below), then:
+scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --liveness-outpoint <txid>:<vout> --preview
+scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --liveness-outpoint <txid>:<vout>
 ```
 
 - `register` checks the export against the live WP, adds every current and target
   signer to the WP `tsoSigners`, and upgrades the WP. It never removes entries.
 - `online` passes when every target key and at least M current keys polled the TSO in the last 60 s.
-- `send --preview` runs every check and builds the transaction; it stores nothing.
+- Fund the liveness output. The rotation spends one extra input that only the
+  target signers can sign, which proves the new set is live. Pay at least 1 DOGE
+  to the export's `target.p2sh_address`, in a transaction that is not a deposit
+  and whose only OP_RETURN is the zero-value bridge-funding marker `6a 49 01`
+  followed by 72 zero bytes. Wait for the deposit confirmation depth. The CLI has
+  no command for this step yet.
+- A new intent requires `--liveness-outpoint`. `send --preview` runs every check,
+  has the WP validate the outpoint over Dogecoin RPC and build the transaction;
+  it stores nothing. A rejection (HTTP 422) is printed with the WP's reason.
 - `send` submits the rotation. On any HTTP error the intent may already be stored.
   Re-running `send` with the same export reports a stored intent without
   resubmitting; if nothing was stored, it checks again and **submits**.

@@ -292,38 +292,33 @@ one live Pod per identity, select its AZ consistently with the NLB and EBS, and
 configure its internal peers so it receives chain data. The chart disables UDP
 discovery; partners connect using static/trusted peers over TCP 30303.
 
-For a generated deployment, from its deployment directory:
-
-```bash
-scrollsdk setup bootnode-public-p2p --spec ../deployment-spec.yaml --aws-profile "$P2P_PROFILE" --dry-run
-scrollsdk setup bootnode-public-p2p --spec ../deployment-spec.yaml --aws-profile "$P2P_PROFILE"
-scrollsdk setup nlb --spec ../deployment-spec.yaml --aws-profile "$P2P_PROFILE"
-make install-l2-reth-bootnode
-scrollsdk setup nlb --spec ../deployment-spec.yaml --aws-profile "$P2P_PROFILE" --require-targets
-```
-
-The focused command requires existing indexed values and saved public identities,
-updates only the listed bootnodes, and prints public enodes. It performs AWS reads
-only. Any validation failure leaves original values unchanged. Unrelated values
-are preserved; YAML comments/formatting may be normalized.
-
-Review the generated Makefile's context, namespace, chart version and release list
-before installation. `setup nlb` requires the deployment spec/saved intent and
-matching generated values; it is not a standalone checker for arbitrary manual
-values. Supply `--dir`, `--spec`, `--values-dir` if needed. It is read-only: it
-checks resource references and network boundaries, not whether a company is
-approved. Empty SG ingress is valid and means no external peers are admitted.
-`--require-targets` additionally checks the actual binding, ready Pod/AZ and exact
-healthy registered target. It does not prove RLPx or block synchronization.
-
-For manual Helm deployments install with the deployment's normal release command
-and inspect the binding and target health directly:
+For a generated deployment, declare the bindings in the spec before
+`setup plan`. `setup aws` reads the target-group association, NLB DNS name and
+attached security groups. `setup render` writes these facts into
+`values/l2-reth-bootnode-production-<index>.yaml`, preserving unrelated tuning.
+Then, from the deployment directory:
 
 ```bash
 P2P_NAMESPACE='REPLACE_APPLICATION_NAMESPACE'
+make install-l2-reth-bootnode
 "${P2P_KUBE[@]}" -n "$P2P_NAMESPACE" get targetgroupbindings.elbv2.k8s.aws
 "${P2P_AWS[@]}" elbv2 describe-target-health --target-group-arn "$P2P_TG_ARN"
+scrollsdk rpc export --spec ../deployment-spec.yaml
 ```
+
+Review the generated Makefile's context, namespace, chart version and release list
+before installation. The CLI reads resource references; it does not audit
+security-group policy, routes, listener policy or whether a company is approved.
+The former `setup nlb` and `deployment-preflight --nlb` checks have been removed.
+Verify that the target group contains exactly the selected Pod IP and port and
+that the target is healthy. Empty SG ingress is valid and means no external peers
+are admitted. `rpc export` reads the external NLB addresses and writes the public
+enodes into the RPC package. None of these checks prove RLPx or block synchronization. See the CLI's
+[existing NLB guide](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/existing-nlb.md).
+
+For manual Helm deployments install with the deployment's normal release command
+and inspect the binding and target health with the same `kubectl` and `aws`
+commands.
 
 ## 6. Add or remove partners repeatedly: AWS only
 
@@ -352,9 +347,9 @@ done
 Repeat per distinct CIDR. Duplicate rules return an error; inspect what already
 exists before resuming. Review the union of rules on **all** attached SGs. Allow
 only explicit IPv4 ranges on TCP 30303, never `/0`, IPv6, other ports, SG-reference
-or prefix-list bypasses. Several ranges covering all IPv4 are also rejected by
-CLI preflight. Broad ranges still need human approval; preflight cannot identify
-the business owner of an IP. Track SG rule quotas as the partner list grows.
+or prefix-list bypasses, and do not let several ranges together cover all IPv4.
+The CLI does not audit these rules. Broad ranges need human approval; no tool can
+identify the business owner of an IP. Track SG rule quotas as the partner list grows.
 
 Revoke a previously approved CIDR on each affected SG:
 
@@ -377,10 +372,8 @@ See [adding rules](https://docs.aws.amazon.com/cli/latest/reference/ec2/authoriz
 and [connection tracking](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html).
 
 No spec edit, production YAML edit, Helm upgrade, Reth restart or Cloudflare change
-is needed for an ordinary allowlist update. Rerun `scrollsdk setup nlb
---require-targets` where the CLI deployment workflow is used; it must accept new
-restricted AWS CIDRs without a matching list in application configuration.
-Then test a real new connection from the partner's approved egress and from a denied
+is needed for an ordinary allowlist update. Recheck the target health as in
+section 5. Then test a real new connection from the partner's approved egress and from a denied
 source. Send the public enode and chain/genesis/client requirements to the partner.
 
 ## 7. Record acceptance separately from provisioning

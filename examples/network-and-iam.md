@@ -140,18 +140,17 @@ nor delete grants. KMS signing policies contain only GetPublicKey and Sign on
 the selected key ARN. IRSA trust binds the exact cluster OIDC provider,
 namespace and service account, with `aud=sts.amazonaws.com`.
 
-Provisioning and read-only proof-resource reuse inspect other inline and
-attached IAM policies for S3 grants exceeding the intended workload scope.
-KMS role reconciliation additionally checks KMS grants against the selected
-key. Identity-only preparation defers S3 auditing to archive preparation, where
-the full archive and sidecar scope is available; an existing archive grant is
-not rejected merely because the identity step is not configuring S3.
-Managed policy default versions are inspected, including URL-encoded IAM
-documents. An unreadable inventory, wildcard action, broad resource, or an
-unprovable prefix condition stops the operation with the role/policy name.
-Only the policy explicitly being replaced is excluded from this check.
-The CLI does not delete third-party policies. Review those separately and
-rerun; the AWS caller needs IAM list/get policy permissions for this audit.
+The infrastructure templates create these roles and policies; the CLI does not
+create or change IAM. `setup aws` reads the selected role ARNs and KMS key
+metadata but does not audit IAM trust or simulate permissions. For the DA
+writer, `artifacts access --store da --check` inventories the role's inline and
+attached policies, including managed policy default versions, and rejects S3
+grants beyond the intended scope. An unreadable inventory, wildcard action,
+broad resource, or an unprovable prefix condition fails the check with the
+role/policy name. The CLI does not delete third-party policies; review those
+separately and rerun. The AWS caller needs IAM list/get policy permissions for
+this check. Review the proof workload roles against the table above with the
+infrastructure owner.
 
 This is a conservative upper-bound check, not a claim about all effective AWS
 permissions. Bucket/key resource policies, organization controls, permission
