@@ -517,7 +517,8 @@ fees. Record only the helper outpoint in the file, then rerun the same command:
 After its confirmation checks, Core broadcasts the setup transaction with the
 sequencer at output **0** and the fee-wallet outputs. The CLI derives the final
 Bridge address, invokes Core to fund it with the marked Bridge output and
-verifies that output. Helper funding pays the sequencer output to the sequencing
+verifies that output. The command waits for the confirmations of these
+broadcasts, so rerun it until it completes; completed steps are skipped. Helper funding pays the sequencer output to the sequencing
 key's P2PKH, so the CLI records `defaults.migrateSequencerTwoOfTwo = true`: the
 opening WF moves it to the sequencing 2-of-2. Keep `.data/bridge-helper-seed`
 private and backed up. These broadcasts are not safe to repeat; an interrupted
@@ -680,10 +681,12 @@ Secret-backed contact point; Prometheus/Alertmanager uses its existing Slack
 Secret reference and mounted webhook file. Policies, resource limits, storage,
 channels and thresholds remain template-owned.
 
-When `preparation.secretUpload` supplies an explicit `kubeContext`, `setup upload-secrets` uploads
-Slack to Kubernetes; Grafana is uploaded to the selected external store by the
-ordinary `push-secrets` step. Without automatic upload, use the dedicated command before installing
-or upgrading scroll-monitor:
+When the plan selects `preparation.secretUpload` and a Kubernetes context is set
+(`infrastructure.kubeContext` or `preparation.secretUpload.kubeContext`),
+`setup upload-secrets` uploads Slack to Kubernetes; with Slack enabled and no
+context, that step waits. Grafana is uploaded to the selected external store by
+the ordinary `push-secrets` step. Without `preparation.secretUpload`, use the
+dedicated command before installing or upgrading scroll-monitor:
 
 ```bash
 scrollsdk setup monitoring-secrets \

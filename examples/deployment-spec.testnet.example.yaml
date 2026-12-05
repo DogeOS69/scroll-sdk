@@ -111,7 +111,7 @@ accounts:
   # Optional: supply your own deployer key before the first setup plan.
   # Uncomment this block and DEPLOYER_PRIVATE_KEY in deployment.env.
   # The address is derived from the key; do not put the key itself in this file.
-  # If omitted, setup genesis generates a random deployer and reuses the saved identity.
+  # If omitted, setup aws generates a random deployer and later stages reuse it.
   # deployer:
   #   privateKey: "$ENV:DEPLOYER_PRIVATE_KEY"
 
@@ -427,7 +427,8 @@ preparation:
   # reads for external signers, no anonymous writes) is configured outside the CLI.
   archive: {action: configure}
   # setup signer-kit writes the signer deployment kit; setup signer-kit-publish
-  # waits until its publication is recorded before the final render.
+  # waits until its publication is recorded. Render can proceed meanwhile, but
+  # activation (deployment-preflight in activation scope) needs the record.
   # No Secret upload or paid Worker launch is selected.
 
 # Enable after filling SLACK_WEBHOOK_URL in private deployment.env.

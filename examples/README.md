@@ -8,7 +8,7 @@ For additional, more robust helper scripts, checkout the [scroll-sdk-cli](https:
 1. `Makefile.example`: A basic makefile for quickly installing and deleting the charts necessary for the Scroll SDK.
 2. `config.toml.example`: A template config.toml file for new deployments. A good starting point for filling out chain-specific details or using the Scroll SDK CLI tool.
 
-For the CLI spec `plan`/`apply` workflow, choose the complete
+For the CLI spec `setup plan` and staged preparation workflow, choose the complete
 [testnet spec](deployment-spec.testnet.example.yaml) or
 [mainnet spec](deployment-spec.mainnet.example.yaml), the companion
 [deployment.env.example](deployment.env.example), and the

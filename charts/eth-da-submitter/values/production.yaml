@@ -95,9 +95,12 @@ configMaps:
       # batches (rc.12 genesis always can) unless exactly one target is set:
       # LOCAL_ROOT (dev) or the SEGMENTATION_SIDECAR__S3__* fields (production).
       # The S3 target is the proof artifact bucket, never the DA archive above.
-      # The CLI (setup prep-charts) fills these fields from the compiled proof
-      # topology; fill them yourself only when using this profile directly. To run
-      # without a proof pipeline, set PUBLISH to "disabled" and remove the S3__* keys.
+      # The CLI never reads this chart profile: setup prep-charts fills these fields
+      # in the deployment's values/eth-da-submitter-production.yaml from the
+      # compiled proof topology. When using this profile directly, fill them
+      # yourself; KEY_PREFIX must match the Proof Coordinator's artifact-store
+      # prefix. To run without a proof pipeline, set PUBLISH to "disabled" and
+      # remove the S3__* keys.
       DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__ENABLED: "false"
       DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__PUBLISH: "auto"
       DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__LOCAL_ROOT: ""

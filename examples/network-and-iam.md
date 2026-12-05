@@ -157,7 +157,7 @@ This is a conservative upper-bound check, not a claim about all effective AWS
 permissions. Bucket/key resource policies, organization controls, permission
 boundaries, sessions and node-role credential fallback also affect access.
 Keep workload roles dedicated; restrict pod access to node IMDS. Verify actual
-runtime calls with the workload identity before launch. `artifacts access --check`
+runtime calls with the workload identity before launch. `artifacts access --store da --check`
 can check the DA writer's expected actions using IAM simulation, but simulation
 alone is not a real S3 transfer test.
 

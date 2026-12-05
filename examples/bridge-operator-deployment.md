@@ -111,22 +111,28 @@ not sign or broadcast the operator's own funding payment.
    fee-wallet outputs), the CLI derives the final Bridge address, and Core funds
    it with the marked Bridge output, which the CLI verifies. This output is the
    opening WF's custody. Keep `.data/bridge-helper-seed` private and backed up.
-   These are broadcasts: an interrupted one becomes `recovery-required`; inspect
-   the logs and the chain before reconciling, and do not delete workflow state.
+   It waits for the confirmations of those broadcasts, so rerun it until it
+   completes; completed broadcast steps are skipped. These are broadcasts: an
+   interrupted one becomes `recovery-required`; inspect the logs and the chain
+   before reconciling, and do not delete workflow state.
 3. Run `setup protocol-context`, `setup proof-materials`, `setup policy-prepare`
    and `setup proof-publish`. They generate the protocol context and the
    Bridge-bound real proof materials, prepare the CubeSigner policy handoff and
-   publish the proof bundle. Follow the CLI's
+   publish the proof bundle. With `bridge.cubesigner.mode:
+   production_verifier_key_policy` (both example specs), `setup proof-publish`
+   waits until the governed CubeSigner policy receipts are imported. Import them
+   as the CLI's
    [CubeSigner preparation](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/cubesigner-preparation.md)
-   guide for the policy import.
+   guide describes, then rerun it.
 4. For an enforcing deployment, `setup signer-kit` writes the signer deployment
    kit and `setup signer-kit-publish` then pauses: publish the kit directory (`deployment-kit-k-<12 hex>/`)
    unchanged at an immutable https URL and put the URL and manifest SHA-256 on
    the deployment's Governance record. Save
    `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
    `.scrollsdk/inputs/deployment-kit/published.json` and run
-   `setup signer-kit-publish` again. Signers import the kit with that SHA-256
-   and start.
+   `setup signer-kit-publish` again. With
+   `preparation.deploymentKitPublication.mode: s3`, it publishes the kit itself
+   instead of pausing. Signers import the kit with that SHA-256 and start.
 5. `setup render` regenerates the final configuration and private Secrets. It
    creates no remote session and installs nothing.
 
@@ -143,8 +149,8 @@ balance in that one marked output, add the `bridge` outpoint to the file while
 preserving the wallet entries, and rerun `setup bridge-funding`.
 
 Each stage returns when it completes or waits; a wait exits with code 2. The
-funding and kit publication waits above are the normal ones, but there can be
-others. Preserve the saved plan; changed intent needs a new reviewed plan, not
+funding, policy-import and kit publication waits above are the normal ones, but
+there can be others. Preserve the saved plan; changed intent needs a new reviewed plan, not
 edits to generated TOML or frozen state.
 
 ## 3. Create the signer session, upload Secrets and prepare an installation directory
@@ -162,22 +168,43 @@ scrollsdk setup upload-secrets
 
 `setup signer-session` validates and reuses, or creates, the CubeSigner role
 session; an authenticated CubeSigner owner authorizes it. It writes the session
-under `secrets/`; it is not a spec value. `setup upload-secrets` uploads to the
-destination saved from `preparation.secretUpload`. Full upload includes Dogecoin
-RPC, Ethereum execution/beacon and Fee Oracle sampling URLs, monitor balance RPC,
-and Grafana ENV credentials in AWS Secrets Manager. The chart's ExternalSecret
-creates the corresponding Kubernetes Secret. Configure store authentication as
-for Dogecoin. Dstack's generated controller credentials use its existing explicit
-Kubernetes publication path, so the saved destination needs an explicit
-`kubeContext`. Completed upload steps are skipped on rerun. To prepare other
-services while the signer session is pending, pass `--defer-cubesigner` to both
-stages, then rerun both without the flag to finish the signer steps.
+under `secrets/`; it is not a spec value. `setup upload-secrets` always uploads
+the CubeSigner runtime Secrets. It uploads the other runtime Secrets only when
+the spec declares `preparation.secretUpload`, to the destination saved from it.
+The example specs do not declare it, so upload those Secrets explicitly:
 
-When `preparation.secretUpload` sets `kubeContext`, upload also applies the
-Slack Secret if Slack is enabled. Otherwise run `scrollsdk setup monitoring-secrets
---apply --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"` from the
-deployment directory. It reads the environment file recorded in the plan. This
-applies the Slack Secret only; Grafana still uses the store.
+```bash
+scrollsdk setup push-secrets -N --exclude-cubesigner --provider aws \
+  --aws-region "$AWS_REGION" \
+  --kube-context "$KUBE_CONTEXT" --namespace "$NAMESPACE"
+```
+
+Either way, the full upload includes Dogecoin RPC, Ethereum execution/beacon and
+Fee Oracle sampling URLs, monitor balance RPC, and Grafana ENV credentials in AWS
+Secrets Manager. The chart's ExternalSecret creates the corresponding Kubernetes
+Secret. Configure store authentication as for Dogecoin. Dstack's generated
+controller credentials use its existing explicit Kubernetes publication path, so
+they need a Kubernetes context: `--kube-context` above, or with
+`preparation.secretUpload`, `infrastructure.kubeContext` or
+`preparation.secretUpload.kubeContext`. Completed upload steps are skipped on
+rerun. To prepare other services while the signer session is pending, pass
+`--defer-cubesigner` to both stages, then rerun both without the flag to finish
+the signer steps.
+
+When the plan selects `preparation.secretUpload` and a Kubernetes context is set
+(`infrastructure.kubeContext` or `preparation.secretUpload.kubeContext`),
+`setup upload-secrets` also applies the monitoring Secret. With Slack enabled and
+no context, that step waits. Without `preparation.secretUpload`, run `scrollsdk
+setup monitoring-secrets --apply --kube-context "$KUBE_CONTEXT" --namespace
+"$NAMESPACE"` from the deployment directory. It reads the environment file
+recorded in the plan. This applies the Slack Secret only; Grafana still uses the
+store.
+
+When the deployment has a CubeSigner signer, the upload stage prints
+`scrollsdk setup cubesigner-policy verify-activation --dir <directory>
+--kube-context <context>` as the next command. It checks the rendered signer
+values, remote attachment, Council evidence and runtime session before the
+signer is installed, and changes nothing.
 
 After the upload stage completes, use a private runtime copy for installation.
 This keeps contract-address updates and provider reconciliation from modifying
@@ -192,7 +219,8 @@ cd runtime
 
 To replace an expired session on a running non-mainnet transport-mode signer,
 use `scrollsdk cubesigner refresh-session -N --doge-config .data/doge-config.toml`
-and `scrollsdk setup push-secrets --cubesigner-only -N`, following the CLI's
+and `scrollsdk setup push-secrets --cubesigner-only -N --provider aws --aws-region
+"$AWS_REGION"`, following the CLI's
 [session recovery steps](https://github.com/DogeOS69/scroll-sdk-cli/blob/v0.3.0/docs/spec-preparation.md#commands).
 
 ## 4. Install base services, then contracts, then bridge services

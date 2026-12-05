@@ -9,6 +9,7 @@ path = ".data/doge-wallet-testnet.json"
 # digest-pinned images, then let doge-config write the strict topology:
 #
 #   scrollsdk setup proof-tokens --secret-name <proof-secret> --aws-region <region>
+#   (`.data/proof-aws.json`, which --proof-topology reads, comes from setup aws)
 #   scrollsdk setup proof-materials --generation mock
 #   scrollsdk setup doge-config --proof-topology
 #
