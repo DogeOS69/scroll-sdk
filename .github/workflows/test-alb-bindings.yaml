@@ -11,6 +11,7 @@ on:
       - examples/Makefile.example
       - examples/values/blockscout-production.yaml
       - examples/tests/test_blockscout_frontend.py
+      - examples/deployment-spec.*.example.yaml
       - .github/workflows/test-alb-bindings.yaml
   push:
     paths:
@@ -23,6 +24,7 @@ on:
       - examples/Makefile.example
       - examples/values/blockscout-production.yaml
       - examples/tests/test_blockscout_frontend.py
+      - examples/deployment-spec.*.example.yaml
       - .github/workflows/test-alb-bindings.yaml
 permissions:
   contents: read
