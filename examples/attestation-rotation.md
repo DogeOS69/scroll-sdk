@@ -6,12 +6,13 @@ A rotation replaces the bridge's attestation signer set. Devops runs the three
 
 ## 0. Deployment kit (once per deployment, not per rotation)
 
-`scrollsdk setup apply` writes the kit and pauses. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
+`scrollsdk setup signer-kit` writes the kit and `scrollsdk setup signer-kit-publish`
+pauses. Publish the kit directory (`deployment-kit-k-<12 hex>/`, or an archive of it)
 unchanged at an immutable https URL and put the URL and manifest SHA-256 on the
 deployment's Governance record. Save
 `{"url": "<https URL>", "manifest_sha256": "<sha>"}` as
-`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup apply`.
-Without `setup apply`, run `scrollsdk setup export-deployment-kit`, publish, then
+`.scrollsdk/inputs/deployment-kit/published.json` and rerun `setup signer-kit-publish`.
+Without a saved spec plan, run `scrollsdk setup export-deployment-kit`, publish, then
 `scrollsdk setup export-deployment-kit --published-url <https URL>`.
 A rotation does not need a new kit.
 
@@ -41,19 +42,28 @@ printed `allowed_next_bridge_script_hashes` line under `[rotation_policy]` in
 `attestation-signer.toml`, then runs `./signer.sh start` and `./signer.sh check`.
 Restart one signer at a time so at least M stay up.
 
-## 4. Register, check, send
+## 4. Register, check, fund, send
 
 ```bash
 scrollsdk bridge rotation register rotation-export.json --dir ./deployment
 scrollsdk bridge rotation online   rotation-export.json --dir ./deployment
-scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --preview
-scrollsdk bridge rotation send     rotation-export.json --dir ./deployment
+# Fund the liveness output (see below), then:
+scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --liveness-outpoint <txid>:<vout> --preview
+scrollsdk bridge rotation send     rotation-export.json --dir ./deployment --liveness-outpoint <txid>:<vout>
 ```
 
 - `register` checks the export against the live WP, adds every current and target
   signer to the WP `tsoSigners`, and upgrades the WP. It never removes entries.
 - `online` passes when every target key and at least M current keys polled the TSO in the last 60 s.
-- `send --preview` runs every check and builds the transaction; it stores nothing.
+- Fund the liveness output. The rotation spends one extra input that only the
+  target signers can sign, which proves the new set is live. Pay at least 1 DOGE
+  to the export's `target.p2sh_address`, in a transaction that is not a deposit
+  and whose only OP_RETURN is the zero-value bridge-funding marker `6a 49 01`
+  followed by 72 zero bytes. Wait for the deposit confirmation depth. The CLI has
+  no command for this step yet.
+- A new intent requires `--liveness-outpoint`. `send --preview` runs every check,
+  has the WP validate the outpoint over Dogecoin RPC and build the transaction;
+  it stores nothing. A rejection (HTTP 422) is printed with the WP's reason.
 - `send` submits the rotation. On any HTTP error the intent may already be stored.
   Re-running `send` with the same export reports a stored intent without
   resubmitting; if nothing was stored, it checks again and **submits**.

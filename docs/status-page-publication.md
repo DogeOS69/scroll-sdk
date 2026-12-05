@@ -114,9 +114,9 @@ All fields, owners and defaults are in `examples/values/scroll-monitor-productio
 The local workflow is:
 
 ```sh
-scrollsdk setup status-page --deployment-dir /path/to/network
-scrollsdk setup status-page --deployment-dir /path/to/network --plan --create-webhook
-scrollsdk setup status-page --deployment-dir /path/to/network --apply --create-webhook
+scrollsdk setup render --dir /path/to/network
+scrollsdk monitoring status-page --deployment-dir /path/to/network --plan --create-webhook
+scrollsdk monitoring status-page --deployment-dir /path/to/network --apply --create-webhook
 ```
 
 The first command is offline. Alloy mode generates the existing ConfigMap; do not
@@ -258,7 +258,7 @@ three-minute period plus three-minute grace bounds the stale-green warning windo
 after the last successful heartbeat. The first successful ping must be verified
 at activation. `publicIncident: false` is an explicit internal-only policy and
 leaves public consumers unable to distinguish unknown from the last known status.
-Existing monitors are updated in place by `setup status-page --apply`.
+Existing monitors are updated in place by `monitoring status-page --apply`.
 
 Deposit/withdrawal built-ins now require fresh supervision of the configured WP
 StatefulSet and fresh TSO readiness, in addition to queue/WF evidence. A confirmed

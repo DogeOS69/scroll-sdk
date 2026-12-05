@@ -41,8 +41,8 @@ files. Choose exactly one active sequencer with one replica and
 `reth.sequencer.allowEmptyBlocks: true`. Standby sequencers are not automatic
 fallback references. An on-demand chain needs a reviewed custom rule.
 
-Run the existing offline `scrollsdk setup status-page` or `setup prep-charts`
-generator. The CLI validates source roles and chain IDs and derives each Service
+Run `scrollsdk setup render`, or `setup prep-charts` for an existing deployment;
+both run the offline status-page generator. The CLI validates source roles and chain IDs and derives each Service
 name, HTTP RPC port and expected replica count. It honors `service.main.fullname`,
 chart/global name overrides and the common chart's release naming. If a Service
 name contains Helm template expressions, supply its reviewed rendered name as

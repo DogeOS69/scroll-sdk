@@ -135,7 +135,7 @@ statusPage:
   # [GENERATED] catalog and generated are written by the CLI; do not edit manually.
   # Native grafana.envValueFrom and grafana.alerting are generated too.
   # [SECRET] INSTATUS_API_KEY is an environment variable used by CLI --plan/--apply only.
-  # Legacy bootstrap (without publication block): scrollsdk setup status-page --plan --create-webhook, then --apply --create-webhook.
+  # Legacy bootstrap (without publication block): scrollsdk monitoring status-page --plan --create-webhook, then --apply --create-webhook.
   # [PRIVATE GENERATED] secrets/status-page/binding.json + grafana.secret.yaml.
   # Keep that directory in private backups; ordinary --apply reuses it.
   # Apply grafana.secret.yaml to the existing Grafana namespace separately.

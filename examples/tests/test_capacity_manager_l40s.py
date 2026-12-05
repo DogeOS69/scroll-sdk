@@ -48,7 +48,7 @@ class CapacityManagerL40sTests(unittest.TestCase):
         self.assertFalse(self.values['prepared'])
         result = render()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('prepare before installing', result.stderr)
+        self.assertIn('scrollsdk setup render (staged preparation) or scrollsdk capacity deploy before installing', result.stderr)
 
     def test_same_owner_state_auth_without_provider_credentials(self):
         for key in ('fullnameOverride', 'serviceAccount', 'persistence', 'wpAuth', 'dstackAuth'):

@@ -137,9 +137,9 @@ The management API key remains CLI-only; Alloy receives no Instatus credential.
 ## Deployment acceptance
 
 ```sh
-scrollsdk setup status-page --deployment-dir /path/to/network
-scrollsdk setup status-page --deployment-dir /path/to/network --plan --create-webhook
-scrollsdk setup status-page --deployment-dir /path/to/network --apply --create-webhook
+scrollsdk setup render --dir /path/to/network
+scrollsdk monitoring status-page --deployment-dir /path/to/network --plan --create-webhook
+scrollsdk monitoring status-page --deployment-dir /path/to/network --apply --create-webhook
 ```
 
 Generation does not deploy Helm resources. Deploy the generated monitoring values

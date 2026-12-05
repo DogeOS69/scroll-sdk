@@ -11,7 +11,7 @@ mounted from the Helm chart. There are no blockchain signing or Instatus credent
 Export configuration from the deployment work directory with:
 
 ```sh
-scrollsdk setup status-page --deployment-dir /path/to/network \
+scrollsdk monitoring status-page --deployment-dir /path/to/network --apply \
   --probe-values values/status-page-probe-production.yaml
 ```
 

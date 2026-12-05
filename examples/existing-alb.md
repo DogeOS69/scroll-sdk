@@ -128,26 +128,28 @@ policy; the CLI preflight is not automatically run by Helm.
 - Target groups are exclusive to one binding. Do not mix manually registered
   targets, other clusters or other TargetGroupBindings in the same group.
 
-`scrollsdk setup alb` uses read-only AWS Describe operations. Its checks verify
-resource references and selected route policy, not end-to-end connectivity or
-every possible listener-rule priority interaction. After installation, test real
-DNS/TLS, authorized requests, denied TSO paths and application health.
+`setup aws` reads the selected ALB's subnet CIDRs, security groups and DNS name,
+and `setup render` writes the target-group references and TSO edge peers into the
+production values. The CLI does not audit listener rules, certificates, security
+groups or routing; those belong to the infrastructure templates. After
+installation, test real DNS/TLS, authorized requests, denied TSO paths and
+application health.
 
 ## Install, check and remove
 
 1. Generate/bootstrap with a pinned SDK commit containing the application
    `templates/targetgroupbindings.yaml` files, and finish normal preparation.
-   Final AWS spec-based `prep-charts` requires existing bindings or explicitly
+   The final `setup render` requires existing bindings or explicitly
    disabled HTTP ingress for the supported applications. Use the matching chart versions in the SDK Makefile;
    older chart versions do not render these bindings.
 2. Install AWS Load Balancer Controller and its TargetGroupBinding CRD separately.
-   Run `scrollsdk setup alb` to check AWS resources before installing workloads.
+   Run `scrollsdk setup deployment-preflight` before installing workloads. With
+   `--kube-context` and `--rendered-manifest`, it also checks that the controller
+   and TargetGroupBinding CRD are installed.
 3. Install applications with their generated values using the normal targets,
    such as `make install-tso`. Each release installs its own bindings and Services.
    Configure security groups and NetworkPolicy before checking target health.
-4. Run `scrollsdk setup alb --require-services` to verify the explicit Kubernetes
-   context, installed CRD and ClusterIP Service ports. Then run
-   `scrollsdk test ingress` to verify live bindings and healthy targets against
+4. Run `scrollsdk test ingress` to verify live bindings and healthy targets against
    current Service EndpointSlices, and test real HTTPS routes. The runtime check
    needs read access to bindings, Services and EndpointSlices and should be rerun
    after any rollout and target draining finish.

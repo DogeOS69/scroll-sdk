@@ -94,7 +94,7 @@ withdrawalProof:
   provingMode: production
   # Required by `setup prep-charts`: use `irsa` for EKS, or explicitly use
   # `ambient` only when credentials are supplied by another controlled path.
-  # `setup proof-aws-init` records the provisioned role in
+  # `setup aws` records the externally prepared role in
   # `.data/proof-aws.json`; `setup prep-charts` projects it below.
   s3AuthMode: irsa
 

@@ -115,7 +115,7 @@ replacing its generated command/environment.
 cd deployment
 make install-withdrawal-processor KUBE_CONTEXT="$KUBE_CONTEXT" NAMESPACE="$NAMESPACE"
 make install-capacity-manager KUBE_CONTEXT="$KUBE_CONTEXT" NAMESPACE="$NAMESPACE"
-scrollsdk setup capacity-manager status --dir . --kube-context "$KUBE_CONTEXT"
+scrollsdk capacity-manager status --kube-context "$KUBE_CONTEXT"
 ```
 
 `make install-capacity-manager` waits for dstack's rollout, checks that the
@@ -179,9 +179,10 @@ chart refuses both at once. A #1591 coordinator rejects the shared token.
 1. With the old manager configuration still running, set desired capacity to zero
    and wait until its runs have stopped and been deleted.
 2. Create a fresh master. Never reuse the old shared token: every existing worker
-   knows it. `scrollsdk setup proof-aws-init` adds a fresh `prover-worker-master`
-   property to the proof secret and preserves `proof-work-token`. Full rotation
-   with `--rotate-tokens` replaces both values.
+   knows it. `scrollsdk setup proof-tokens --secret-name <proof-secret>
+   --aws-region <region>` adds a fresh `prover-worker-master` property to the
+   proof secret and preserves `proof-work-token`. Full rotation with `--rotate`
+   replaces both values.
 3. Re-render and apply the updated Secret mappings. Wait until all affected
    ExternalSecrets and Kubernetes Secrets have synchronized the new values.
    The coordinator and the manager read the master from the coordinator Secret.

@@ -15,23 +15,23 @@ use their own deployment directories.
 
 ## Generate, inspect, apply
 
-Run these commands from the deployment directory, using a CLI build containing
-`setup status-page`:
+Run these commands from the deployment directory:
 
 ```bash
-# Offline: read this deployment's files and update local monitor values.
-scrollsdk setup status-page
+# Offline: setup render (setup prep-charts for an existing deployment) writes the
+# local monitor values, including the status-page configuration.
+scrollsdk setup render --dir .
 
 # Optional: read Instatus and print create/update/unchanged actions.
 # Does not modify local files or Instatus; reads INSTATUS_API_KEY from the private deployment.env or process environment.
-scrollsdk setup status-page --plan
+scrollsdk monitoring status-page --plan
 
 # Explicit remote mutation; creates or reconciles the selected page and components.
-scrollsdk setup status-page --apply
+scrollsdk monitoring status-page --apply
 ```
 
-All modes regenerate the desired catalog in memory from current inputs before
-using it. Default generation writes only the selected monitor values file.
+Both `monitoring status-page` modes regenerate the desired catalog in memory from
+current inputs before using it; the command requires `--plan` or `--apply`.
 `--plan` is read-only. `--apply` saves generated values, reconciles Instatus, and
 persists returned page/component IDs after each successful operation.
 `--plan` and `--apply` are mutually exclusive. `--json` emits structured results.
@@ -39,7 +39,7 @@ persists returned page/component IDs after each successful operation.
 Paths can be selected explicitly:
 
 ```bash
-scrollsdk setup status-page --deployment-dir /path/to/deployment \
+scrollsdk monitoring status-page --plan --deployment-dir /path/to/deployment \
   --config config.toml --values values/scroll-monitor-production-0.yaml
 ```
 
@@ -175,10 +175,10 @@ the process environment. File-provisioned contact points are read-only in the UI
 First initialization is explicit; ordinary redeployment reuses the saved URL:
 
 ```bash
-scrollsdk setup status-page --plan --create-webhook
-scrollsdk setup status-page --apply --create-webhook
+scrollsdk monitoring status-page --plan --create-webhook
+scrollsdk monitoring status-page --apply --create-webhook
 # Later deployments:
-scrollsdk setup status-page --apply
+scrollsdk monitoring status-page --apply
 ```
 
 The CLI calls the official `POST /v3/integrations` endpoint with `pageId`,
@@ -235,8 +235,8 @@ To adopt an existing integration, recover an uncertain creation or rotate the
 URL, copy the selected page's URL into a private text file outside Git, then:
 
 ```bash
-scrollsdk setup status-page --plan --webhook-url-file /private/instatus-grafana.url
-scrollsdk setup status-page --apply --webhook-url-file /private/instatus-grafana.url
+scrollsdk monitoring status-page --plan --webhook-url-file /private/instatus-grafana.url
+scrollsdk monitoring status-page --apply --webhook-url-file /private/instatus-grafana.url
 ```
 
 Import checks URL format, but the operator must verify its page and network/component associations in
@@ -382,12 +382,12 @@ incidents. Use manual mode before taking over a public incident.
 
 ```sh
 # Offline: includes Alloy configuration in scroll-monitor.
-scrollsdk setup status-page
-# Optional external mode only: --probe-values values/status-page-probe-production.yaml
+scrollsdk setup render --dir .
 # Read-only review, including incident policy and heartbeat target state.
-scrollsdk setup status-page --plan --create-webhook
+scrollsdk monitoring status-page --plan --create-webhook
 # Create/reuse selected component integrations and optional Cron Monitor.
-scrollsdk setup status-page --apply --create-webhook
+# External mode only: add --probe-values values/status-page-probe-production.yaml
+scrollsdk monitoring status-page --apply --create-webhook
 ```
 
 In external mode only, export preserves top-level image/location options and regenerates `config`. Run

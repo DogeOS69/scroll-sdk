@@ -24,7 +24,7 @@ addresses, RPC URLs and chain IDs. It supplies missing balance thresholds while
 preserving operator overrides and explicit Secret-owned RPC URLs. The production
 example defaults `statusPage.enabled` to true, so the CLI also derives the status-page catalog and runtime
 configuration from the selected service values. Remote Instatus changes still
-use the separate explicit `setup status-page --apply` workflow.
+use the separate explicit `monitoring status-page --apply` workflow.
 
 Before installation, configure the status-page environment, effective source files,
 component rules and processing deadlines, and the heartbeat required by automatic
@@ -121,8 +121,8 @@ planning/application step; it is never injected into the chart.
 
 Enable the `statusPage` block in the chart production profile or
 [operator example](values/scroll-monitor-production.yaml), set `environment` to this directory’s `mainnet`, `testnet`, or `devnet`,
-and run `scrollsdk setup status-page` (offline). `setup prep-charts` also generates
-it during normal chart preparation. The resulting values contain the public
+and run `scrollsdk setup render` (offline), or `setup prep-charts` for an existing
+deployment; both generate it during chart preparation. The resulting values contain the public
 component catalog, native `grafana.envValueFrom` and `grafana.alerting` fields.
 All three deployments target workspace `6wxpx` and page `dogeos`, using the
 Mainnet / Testnet / Devnet component groups. Initialize each group with a Public RPC
@@ -132,7 +132,7 @@ Defaults remain disabled, with no required Secret or public notification route.
 The commented native blocks below `grafana` remain a manual alternative when
 `statusPage.enabled=false`; do not uncomment them for automatic generation.
 
-Use `scrollsdk setup status-page --plan` for a read-only remote comparison and
+Use `scrollsdk monitoring status-page --plan` for a read-only remote comparison and
 `--apply` to create/reconcile Instatus resources. Both read `INSTATUS_API_KEY`
 from the command environment. See the complete
 [automation contract and field ownership](../docs/status-page-automation.md)
@@ -171,7 +171,7 @@ URL values must remain outside production YAML.
    its generated URL through the private Secret artifact or existing secret-management workflow as key `url`
    in Secret `instatus-grafana-webhook` in Grafana's namespace (or use your own
    matching names). The complete URL is a credential.
-2. Generate values with `scrollsdk setup status-page`, review/apply the Instatus
+2. Generate values with `scrollsdk setup render`, review/apply the Instatus
    metadata separately, and deploy the chart through the existing Helm workflow.
    The runtime change provisions a contact point only. Leave notification routes unconfigured
    until the public alert selection and payload review are complete.
