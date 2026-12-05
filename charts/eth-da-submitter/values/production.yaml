@@ -90,6 +90,26 @@ configMaps:
       DOGEOS_ETH_DA_SUBMITTER_STORE__LIFECYCLE_DB_PATH: "/app/data/submitter.sqlite"
       DOGEOS_ETH_DA_SUBMITTER_S3__ENABLED: "false"
 
+      # Proof chunk-segmentation sidecar publisher. With the default auto policy,
+      # Core v0.3.0-beta.10 refuses to start when the genesis can publish TsukiV2
+      # batches (rc.12 genesis always can) unless exactly one target is set:
+      # LOCAL_ROOT (dev) or the SEGMENTATION_SIDECAR__S3__* fields (production).
+      # The S3 target is the proof artifact bucket, never the DA archive above.
+      # The CLI (setup prep-charts) fills these fields from the compiled proof
+      # topology; fill them yourself only when using this profile directly. To run
+      # without a proof pipeline, set PUBLISH to "disabled" and remove the S3__* keys.
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__ENABLED: "false"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__PUBLISH: "auto"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__LOCAL_ROOT: ""
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__POLL_INTERVAL_MS: "30000"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__MAX_PER_TICK: "64"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__MAX_READ_BODY_BYTES: "4194304"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__S3__BUCKET: "<TODO>"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__S3__REGION: "<TODO>"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__S3__KEY_PREFIX: "<TODO>"
+      DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__S3__FORCE_PATH_STYLE: "false"
+      # DOGEOS_ETH_DA_SUBMITTER_SEGMENTATION_SIDECAR__S3__ENDPOINT_URL: "<TODO>"
+
 envFrom:
   - configMapRef:
       name: eth-da-submitter-env
