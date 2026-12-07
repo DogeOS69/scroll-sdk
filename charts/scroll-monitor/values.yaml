@@ -433,7 +433,7 @@ recoveryRunwayAlerts:
   observationStaleEnabled: true
   warningBlocks: 129600
   criticalBlocks: 86400
-  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/e6fd059636ffe515c81dda32d02d344861033f28/docs/runbooks/recovery-runway-monitor.md
+  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/9f5a109c04d3c0239f6b7b28346819f7c92573a0/docs/runbooks/recovery-runway-monitor.md
 
 # Deprecating-key drain rules (dogeos-core rotation runbook). drainMarginBlocks: warn
 # when old-key coins remain and the deposit scan is fewer than this many Dogecoin
@@ -452,6 +452,13 @@ deprecatingKeyDrainAlerts:
 withdrawalBoundAlerts:
   maxWithdrawalsPerDaTx: 4500
   payDownCapacity: 2745
+
+# Pending queue rules; see "Pending queues" in the README. The limits come from the
+# withdrawal-processor's metrics. depositHeadroomFraction: warn when less than this
+# share of the protocol's pending-deposit cap is free. To warn at a measured pending
+# count K instead, set it to 1 - K / cap.
+pendingQueueAlerts:
+  depositHeadroomFraction: 0.2
 
 dogecoinIndexerAlerts:
   # Alert when an indexer's synced height stays unchanged for 2 minutes.

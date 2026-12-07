@@ -14,9 +14,11 @@ groups:
       summary: Persisted WF funding data is corrupt.
       description: Inspect funding amounts, outpoints, and the affected {{ $labels.lane }} lane. Repair the durable
         data before retrying.
+  # Newer withdrawal-processor images report a withheld lane as admission_deferred;
+  # earlier ones as insufficient_bridge_funding. corrupt_funding_row is WFFundingDataCorrupt.
   - alert: WFBridgeFundingDeferred
     timing: {"window": "5m"}
-    expr: sum by (namespace, job, instance, lane) (increase(withdrawal_processor_wf_lane_funding_deferred_total{reason="insufficient_bridge_funding"}[__TIME_window__]))
+    expr: sum by (namespace, job, instance, lane) (increase(withdrawal_processor_wf_lane_funding_deferred_total{reason=~"admission_deferred|insufficient_bridge_funding"}[__TIME_window__]))
       > 0
     for: 15m
     labels:
@@ -24,8 +26,9 @@ groups:
       service: withdrawal-processor
     annotations:
       summary: WF work remains blocked by bridge funding.
-      description: Lane {{ $labels.lane }} is repeatedly withheld from scheduling. Check bridge UTXO availability
-        and reservations; this differs from the fee-wallet inventory balance.
+      description: Lane {{ $labels.lane }} is repeatedly withheld from scheduling because its funding inputs
+        are not admissible. Check the bridge custody output, the fee-wallet inputs and their reservations; this
+        differs from the fee-wallet inventory balance.
   - alert: WFOperatorIntentHeadDrift
     timing: {"window": "5m"}
     expr: sum by (namespace, job, instance, action_kind) (increase(withdrawal_processor_operator_intent_head_drift_terminal_total[__TIME_window__]))

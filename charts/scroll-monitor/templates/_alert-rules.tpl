@@ -162,6 +162,10 @@
 {{- if gt (int64 $bound.payDownCapacity) (int64 $bound.maxWithdrawalsPerDaTx) -}}
 {{- fail "withdrawalBoundAlerts.payDownCapacity must not exceed maxWithdrawalsPerDaTx" -}}
 {{- end -}}
+{{- $headroom := $.Values.pendingQueueAlerts.depositHeadroomFraction -}}
+{{- if or (not (has (kindOf $headroom) (list "float64" "int64" "int"))) (le (float64 $headroom) 0.0) (ge (float64 $headroom) 1.0) -}}
+{{- fail "pendingQueueAlerts.depositHeadroomFraction must be a number between 0 and 1" -}}
+{{- end -}}
 {{/* A completion inside the age window means the queue is draining. Missing
      completion metrics do not suppress the alert. A materialize item can wait
      on proofs of another family (a batch on its chunks), so any completed
@@ -172,7 +176,7 @@
 {{- $materializeGate = ` unless on (namespace) ((sum by (namespace) (increase(proof_coordinator_work_items_total{outcome=\"success\"}[__TIME_maxAgeSeconds__s])) > 0) or (sum by (namespace) (increase(proof_coordinator_prove_attempts_ended_total{cause=\"succeeded\"}[__TIME_maxAgeSeconds__s])) > 0))` -}}
 {{- $proveGate = ` unless on (namespace, proof_family) (sum by (namespace, proof_family) (increase(proof_coordinator_prove_attempts_ended_total{cause=\"succeeded\"}[__TIME_maxAgeSeconds__s])) > 0)` -}}
 {{- end -}}
-{{- $serviceGroups := ($.Files.Get $path | replace "__PROOF_MATERIALIZE_PROGRESS_GATE__" $materializeGate | replace "__PROOF_PROVE_PROGRESS_GATE__" $proveGate | replace "__CUBESIGNER_POLICY_REQUIRED__" $policyRequired | replace "__RUNWAY_WARN_BLOCKS__" (toString (int $runway.warningBlocks)) | replace "__RUNWAY_CRITICAL_BLOCKS__" (toString (int $runway.criticalBlocks)) | replace "__RUNWAY_RUNBOOK__" ($runway.runbookUrl | quote) | replace "__DRAIN_MARGIN_BLOCKS__" (toString (int $drain.drainMarginBlocks)) | replace "__RETIRED_BASELINE__" (toString (int $drain.retiredBaseline)) | replace "__ROTATION_RUNBOOK__" ($drain.runbookUrl | quote) | replace "__WITHDRAWAL_DA_LIMIT__" (toString (int64 $bound.maxWithdrawalsPerDaTx)) | replace "__WITHDRAWAL_PAY_DOWN_CAPACITY__" (toString (int64 $bound.payDownCapacity)) | fromYaml).groups -}}
+{{- $serviceGroups := ($.Files.Get $path | replace "__PROOF_MATERIALIZE_PROGRESS_GATE__" $materializeGate | replace "__PROOF_PROVE_PROGRESS_GATE__" $proveGate | replace "__CUBESIGNER_POLICY_REQUIRED__" $policyRequired | replace "__RUNWAY_WARN_BLOCKS__" (toString (int $runway.warningBlocks)) | replace "__RUNWAY_CRITICAL_BLOCKS__" (toString (int $runway.criticalBlocks)) | replace "__RUNWAY_RUNBOOK__" ($runway.runbookUrl | quote) | replace "__DRAIN_MARGIN_BLOCKS__" (toString (int $drain.drainMarginBlocks)) | replace "__RETIRED_BASELINE__" (toString (int $drain.retiredBaseline)) | replace "__ROTATION_RUNBOOK__" ($drain.runbookUrl | quote) | replace "__WITHDRAWAL_DA_LIMIT__" (toString (int64 $bound.maxWithdrawalsPerDaTx)) | replace "__WITHDRAWAL_PAY_DOWN_CAPACITY__" (toString (int64 $bound.payDownCapacity)) | replace "__DEPOSIT_HEADROOM_FRACTION__" (toString (float64 $headroom)) | fromYaml).groups -}}
 {{- if $grafanaManaged -}}
 {{- range $group := $serviceGroups -}}
 {{- range $rule := $group.rules -}}

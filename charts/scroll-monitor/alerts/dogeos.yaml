@@ -13,17 +13,29 @@ groups:
           summary: Ethereum DA submitter is not ready.
           description: No eth-da-submitter instance has reported ready for 2 minutes, or its readiness metric is missing. L2 batch publication to Ethereum depends on this service. Check the Pod logs, Ethereum RPC, signer backend, and metrics target.
 
+      # While Ethereum fees are a set multiple above their 24-hour median, the submitter
+      # defers publication on purpose (policy reason fee_above_normal) until the oldest
+      # ready row reaches that tier's max_wait, then publishes anyway. Such a wait does
+      # not fire this rule; a row older than feeSpikeMaxWaitSeconds always does. Keep
+      # feeSpikeMaxWaitSeconds at the longest max_wait in [publish].fee_spike_tiers.
       - alert: EthDAPublishBacklogStalled
-        timing: {"maxAgeSeconds": 3600}
-        timingAnnotations: {"summary": "Ethereum DA publication backlog is older than __TIME_maxAgeSeconds__ seconds.", "description": "The oldest of {{ $value | printf \"%.0f\" }} ready but unpublished row(s) has waited more than __TIME_maxAgeSeconds__ seconds. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors."}
-        expr: max(eth_da_publish_ready_backlog > 0 and eth_da_publish_oldest_ready_age_seconds > __TIME_maxAgeSeconds__) > 0
+        timing: {"maxAgeSeconds": 3600, "feeSpikeMaxWaitSeconds": 21600}
+        timingAnnotations: {"summary": "Ethereum DA publication backlog is older than __TIME_maxAgeSeconds__ seconds.", "description": "The oldest of {{ $value | printf \"%.0f\" }} ready but unpublished row(s) has waited more than __TIME_maxAgeSeconds__ seconds, and no fee-spike wait (at most __TIME_feeSpikeMaxWaitSeconds__ seconds) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors."}
+        expr: >-
+          max(
+            (eth_da_publish_ready_backlog > 0 and eth_da_publish_oldest_ready_age_seconds > __TIME_maxAgeSeconds__)
+            unless on (namespace, job, instance) (
+              eth_da_publish_oldest_ready_age_seconds <= __TIME_feeSpikeMaxWaitSeconds__
+              and on (namespace, job, instance) (sum by (namespace, job, instance) (increase(eth_da_publish_policy_decisions_total{reason="fee_above_normal"}[5m])) > 0)
+            )
+          ) > 0
         for: 5m
         labels:
           severity: critical
           service: eth-da-submitter
         annotations:
           summary: Ethereum DA publication backlog is older than one hour.
-          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than one hour. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
+          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than one hour, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
 
       - alert: EthDASubmitterFailures
         # Error counters are created lazily. Label each counter before combining
@@ -170,6 +182,21 @@ groups:
           description:
             - Job {{ $labels.job }} currently lags by {{ $value }} blocks.
             - Job {{ $labels.job }} has {{ $value }} blocks of excess lag after subtracting its configured Dogecoin confirmation depth from the node block height.
+
+      # The indexer reads a watched address's listunspent within a 1 GiB response
+      # limit, roughly 3M entries. Past it, startup reconciliation skips the address
+      # and post-reorg reconciliation fails. Anyone can grow the listing by dusting
+      # the address, so warn at about a third of the limit. Older images do not
+      # export the gauge.
+      - alert: DogecoinWalletUnspentEntriesHigh
+        expr: max by (namespace, job, instance, role, address) (indexer_dogecoin_wallet_unspent_entries) > 1000000
+        for: 30m
+        labels:
+          severity: warning
+          service: embedded-dogecoin-indexer
+        annotations:
+          summary: A watched Dogecoin address has more than one million unspent outputs.
+          description: 'The last listunspent for {{ $labels.role }} address {{ $labels.address }} in job {{ $labels.job }} returned {{ $value | printf "%.0f" }} entries. Reconciliation of this address stops working at roughly 3M, and reading a listing near that size needs more than about 3 GiB of memory. A sustained climb is a dust flood; sweep the outputs before the listing reaches that size.'
 
       # Compare gauges at one-minute intervals. A decrease is not progress.
       # Require an hour of history and a currently present series; do not add
