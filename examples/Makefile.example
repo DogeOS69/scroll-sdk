@@ -13,7 +13,7 @@ DSTACK_CONTROLLER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/dstack-control
 DSTACK_CONTROLLER_CHART_VERSION ?= 0.1.7
 DSTACK_CONTROLLER_VALUES ?= values/dstack-controller-production.yaml
 SCROLL_MONITOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/scroll-monitor
-SCROLL_MONITOR_CHART_VERSION ?= 0.1.72-dogeos
+SCROLL_MONITOR_CHART_VERSION ?= 0.1.73-dogeos
 # prep-charts emits this overlay separately from the base monitor values.
 # Keep applying it on subsequent monitor upgrades.
 SCROLL_MONITOR_DSTACK_VALUES ?= $(wildcard values/scroll-monitor-dstack.yaml)
@@ -86,15 +86,25 @@ install-l1-devnet:
 		--version=0.1.6-dogeos \
 		--values values/l1-devnet-production.yaml
 
-# Helm installs CRDs only on first install. Apply the chart's Prometheus
-# Operator CRDs on every run so chart upgrades also update existing CRDs.
+# Helm installs a chart's CRDs only on first install. Apply them on every run so
+# chart upgrades also update existing CRDs. Render them with the upgrade's values:
+# `helm show crds` ignores subchart conditions (helm/helm#8508) and also lists
+# older copies from disabled subcharts, such as Loki's grafana-agent-operator
+# copies of podlogs, podmonitors, probes and servicemonitors. `helm template
+# --include-crds` drops disabled subcharts first, so it yields the CRDs a first
+# install creates, one per name. Keep the files whose "# Source:" path is a
+# chart's crds/ directory, including any documents a file holds after its own ---.
+SCROLL_MONITOR_VALUES = --values values/scroll-monitor-production.yaml $(SCROLL_MONITOR_DSTACK_ARGS)
+CHART_CRDS = awk '/^---/ { sep = 1; next } \
+	/^\# Source: / { keep = $$0 ~ /^\# Source: [[:alnum:]._-]+(\/charts\/[[:alnum:]._-]+)*\/crds\// } \
+	keep { if (sep) print "---"; print } { sep = 0 }'
 install-scroll-monitor:
-	helm --kube-context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" show crds $(SCROLL_MONITOR_CHART) \
-		--version=$(SCROLL_MONITOR_CHART_VERSION) | \
+	helm --kube-context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" template scroll-monitor $(SCROLL_MONITOR_CHART) \
+		--version=$(SCROLL_MONITOR_CHART_VERSION) --include-crds $(SCROLL_MONITOR_VALUES) | $(CHART_CRDS) | \
 		kubectl --context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" apply --server-side --force-conflicts -f -
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i scroll-monitor $(SCROLL_MONITOR_CHART) -n "$(NAMESPACE)" \
 		--version=$(SCROLL_MONITOR_CHART_VERSION) \
-		--values values/scroll-monitor-production.yaml $(SCROLL_MONITOR_DSTACK_ARGS) --wait --timeout 10m
+		$(SCROLL_MONITOR_VALUES) --wait --timeout 10m
 
 # Independent release: prepare/publish dstack Secrets and install the monitor's
 # Prometheus Operator CRDs first. See dstack-monitoring/README.md.
@@ -213,6 +223,8 @@ install-proof-coordinator:
 install-eager-materializer:
 	test -n "$(KUBE_CONTEXT)"
 	test "$$(jq -r '.components.eagerMaterializer.enabled // false' .data/proof-deployment.json)" = true
+	helm --kube-context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" status proof-coordinator >/dev/null || \
+		{ echo "install-eager-materializer: run make install-proof-coordinator first; a generated profile reuses its ServiceAccount." >&2; exit 1; }
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i eager-materializer $(EAGER_MATERIALIZER_CHART) -n "$(NAMESPACE)" \
 		--version $(EAGER_MATERIALIZER_CHART_VERSION) \
 		--values values/eager-materializer-production.yaml
@@ -357,8 +369,17 @@ delete-l2-reth-bootnode:
 CAPACITY_MANAGER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/capacity-manager
 CAPACITY_MANAGER_CHART_VERSION ?= 0.1.11
 .PHONY: install-capacity-manager pause-capacity-manager
+# The initialization hook reads the proof-work token from the Secret that
+# install-proof-coordinator creates and calls the withdrawal-processor capacity
+# API. Its Job deletes the Pod at the deadline, so on failure print the Job and
+# its Pod events, which keep the reason (such as a missing Secret).
 install-capacity-manager:
-	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i capacity-manager "$(CAPACITY_MANAGER_CHART)" -n "$(NAMESPACE)" --version=$(CAPACITY_MANAGER_CHART_VERSION) --values values/capacity-manager-production.yaml --wait --timeout 5m
+	helm --kube-context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" status proof-coordinator >/dev/null || \
+		{ echo "install-capacity-manager: run make install-proof-coordinator first; it creates the Secret with the proof-work token." >&2; exit 1; }
+	kubectl --context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" rollout status statefulset/withdrawal-processor --timeout=5m
+	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i capacity-manager "$(CAPACITY_MANAGER_CHART)" -n "$(NAMESPACE)" --version=$(CAPACITY_MANAGER_CHART_VERSION) --values values/capacity-manager-production.yaml --wait --timeout 5m || \
+		{ kubectl --context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" describe job capacity-manager-initialize; \
+		  kubectl --context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" get events --sort-by=.lastTimestamp | grep capacity-manager-initialize; exit 1; }
 
 # Pause only: does not stop remote workers or their billing. See capacity-manager.md.
 pause-capacity-manager:
