@@ -127,11 +127,104 @@ class MakefileContextTests(unittest.TestCase):
 
     def test_capacity_install_uses_helm_initialization_without_cli_callback(self):
         commands = self.expanded_commands('selected', 'chain', targets=['install-capacity-manager'])
-        self.assertEqual(len(commands), 1)
-        self.assertEqual(commands[0][:5], ['helm', '--kube-context', 'selected', 'upgrade', '-i'])
+        self.assertEqual(len(commands), 3)
+        install = commands[-1]
+        self.assertEqual(install[:5], ['helm', '--kube-context', 'selected', 'upgrade', '-i'])
         pin = re.search(r'^CAPACITY_MANAGER_CHART_VERSION \?= (\S+)$', MAKEFILE.read_text(), re.M).group(1)
-        self.assertIn(f'--version={pin}', commands[0])
-        self.assertNotIn('scrollsdk', commands[0])
+        self.assertIn(f'--version={pin}', install)
+        self.assertNotIn('scrollsdk', install)
+
+    def run_with_stubs(self, target, helm='', kubectl='', files=None):
+        """Run one target with stubbed helm and kubectl; return the result, calls and kubectl stdin."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for name, body in {'helm': helm, 'kubectl': kubectl}.items():
+                tool = root / name
+                tool.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$CALL_LOG"\n' + body + 'exit 0\n')
+                tool.chmod(0o755)
+            for filename, content in (files or {}).items():
+                (root / filename).parent.mkdir(parents=True, exist_ok=True)
+                (root / filename).write_text(content)
+            env = dict(os.environ, PATH=str(root) + ':' + os.environ['PATH'], CALL_LOG=str(root / 'calls'),
+                       STDIN_LOG=str(root / 'stdin'))
+            result = subprocess.run(['make', '--no-print-directory', '-f', str(MAKEFILE), target,
+                                     'KUBE_CONTEXT=selected', 'NAMESPACE=chain'],
+                                    cwd=root, env=env, capture_output=True, text=True)
+            calls = (root / 'calls').read_text().splitlines() if (root / 'calls').exists() else []
+            stdin = (root / 'stdin').read_text() if (root / 'stdin').exists() else ''
+            return result, calls, stdin
+
+    def test_monitor_applies_only_the_crds_that_helm_renders_for_enabled_charts(self):
+        # Shape of `helm template --include-crds`: CRD files first, each after a
+        # "# Source:" comment and possibly holding its own --- separators.
+        rendered = '\n'.join([
+            '---', '# Source: scroll-monitor/charts/kube-prometheus-stack/charts/crds/crds/crd-servicemonitors.yaml',
+            '# https://example.invalid/servicemonitors.yaml', '---',
+            'apiVersion: apiextensions.k8s.io/v1', 'kind: CustomResourceDefinition', 'metadata:',
+            '  name: servicemonitors.monitoring.coreos.com', 'spec:', '  versions:', '  - name: v1',
+            '---', '# Source: scroll-monitor/charts/alloy/charts/crds/crds/monitoring.grafana.com_podlogs.yaml',
+            'apiVersion: apiextensions.k8s.io/v1', 'kind: CustomResourceDefinition', 'metadata:',
+            '  name: podlogs.monitoring.grafana.com', 'spec:', '  versions:', '  - name: v1alpha2',
+            '---', '# Source: scroll-monitor/charts/loki/charts/rollout_operator/charts/crds/crds/two.yaml',
+            'kind: CustomResourceDefinition', 'metadata:', '  name: first.example.com',
+            '---', 'kind: CustomResourceDefinition', 'metadata:', '  name: second.example.com',
+            '---', '# Source: scroll-monitor/charts/kube-prometheus-stack/charts/crds/templates/upgrade/job.yaml',
+            'kind: Job', 'metadata:', '  name: crd-upgrade-job',
+            '---', '# Source: scroll-monitor/templates/crds-note.yaml',
+            'kind: ConfigMap', 'metadata:', '  name: not-a-crd-file', ''])
+        helm = 'case "$*" in *" template "*) cat <<\'RENDERED\'\n' + rendered + 'RENDERED\n;; *) exit 1;; esac\n'
+        overlay = {'values/scroll-monitor-dstack.yaml': '{}\n'}
+        result, calls, applied = self.run_with_stubs('install-scroll-monitor', helm=helm, files=overlay,
+                                                     kubectl='cat >> "$STDIN_LOG"\n')
+        self.assertNotEqual(result.returncode, 0)  # The stubbed upgrade fails after the CRD step.
+        render, apply, upgrade = calls
+        self.assertTrue(render.startswith('helm --kube-context selected -n chain template scroll-monitor '))
+        self.assertIn('--include-crds', render)
+        self.assertNotIn('show crds', render)
+        self.assertTrue(apply.startswith('kubectl --context selected -n chain apply --server-side --force-conflicts'))
+        # The CRDs are rendered with exactly the values and chart version the upgrade uses.
+        tail = lambda call: call[call.index('--values'):].split(' --wait')[0].split()
+        self.assertEqual(tail(render), tail(upgrade))
+        self.assertIn('--values values/scroll-monitor-dstack.yaml', render)
+        version = lambda call: re.search(r'--version=(\S+)', call).group(1)
+        self.assertEqual(version(render), version(upgrade))
+        names = re.findall(r'^  name: (\S+)$', applied, re.M)
+        self.assertEqual(names, ['servicemonitors.monitoring.coreos.com', 'podlogs.monitoring.grafana.com',
+                                 'first.example.com', 'second.example.com'])
+        self.assertNotIn('kind: Job', applied)
+        self.assertNotIn('kind: ConfigMap', applied)
+        # Every document stays separated, including the two in one file.
+        documents = [d for d in applied.split('---\n') if 'kind:' in d]
+        self.assertEqual(len(documents), 4)
+        self.assertTrue(all(d.count('kind:') == 1 for d in documents))
+
+    def test_capacity_install_requires_the_proof_coordinator_release(self):
+        result, calls, _ = self.run_with_stubs('install-capacity-manager',
+                                               helm='case "$*" in *"status proof-coordinator"*) exit 1;; esac\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('run make install-proof-coordinator first', result.stderr)
+        self.assertEqual(len(calls), 1)
+
+    def test_capacity_install_waits_for_the_withdrawal_processor_then_reports_hook_failures(self):
+        result, calls, _ = self.run_with_stubs('install-capacity-manager',
+                                               helm='case "$*" in *"upgrade -i capacity-manager"*) exit 1;; esac\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('rollout status statefulset/withdrawal-processor', calls[1])
+        self.assertIn('upgrade -i capacity-manager', calls[2])
+        self.assertIn('describe job capacity-manager-initialize', calls[3])
+        self.assertIn('get events', calls[4])
+
+        result, calls, _ = self.run_with_stubs('install-capacity-manager')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(calls), 3)
+
+    def test_eager_install_requires_the_proof_coordinator_release(self):
+        contract = {'.data/proof-deployment.json': '{"components": {"eagerMaterializer": {"enabled": true}}}'}
+        result, calls, _ = self.run_with_stubs('install-eager-materializer', files=contract,
+                                               helm='case "$*" in *"status proof-coordinator"*) exit 1;; esac\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('run make install-proof-coordinator first', result.stderr)
+        self.assertEqual(len(calls), 1)
 
     def run_signer_install(self, activation_exit=0, delivered=False):
         """Run the target with stubbed tools and return its result and calls."""
@@ -196,11 +289,12 @@ class MakefileContextTests(unittest.TestCase):
                 'SCROLL_MONITOR_DSTACK_VALUES': overlay,
             }, targets=['install-scroll-monitor'], files=['values/scroll-monitor-dstack.yaml'])
             crds, monitor = commands
-            self.assertEqual(crds[:6], ['helm', '--kube-context', 'selected', '-n', 'chain', 'show'])
+            self.assertEqual(crds[:7], ['helm', '--kube-context', 'selected', '-n', 'chain', 'template', 'scroll-monitor'])
             self.assertIn('--server-side', crds)
-            values = [monitor[i + 1] for i, arg in enumerate(monitor) if arg == '--values']
-            self.assertEqual(values, ['values/scroll-monitor-production.yaml']
-                             + ([overlay] if overlay else []))
+            expected = ['values/scroll-monitor-production.yaml'] + ([overlay] if overlay else [])
+            for command in (crds, monitor):
+                values = [command[i + 1] for i, arg in enumerate(command) if arg == '--values']
+                self.assertEqual(values, expected)
 
     def test_fresh_genesis_does_not_require_unshipped_upgrade_files(self):
         commands = self.expanded_commands('', 'default')

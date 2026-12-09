@@ -114,12 +114,19 @@ replacing its generated command/environment.
 # From the spec directory, enter setup plan's conventional output directory.
 cd deployment
 make install-withdrawal-processor KUBE_CONTEXT="$KUBE_CONTEXT" NAMESPACE="$NAMESPACE"
+make install-proof-coordinator KUBE_CONTEXT="$KUBE_CONTEXT" NAMESPACE="$NAMESPACE"
 make install-capacity-manager KUBE_CONTEXT="$KUBE_CONTEXT" NAMESPACE="$NAMESPACE"
 scrollsdk capacity-manager status --kube-context "$KUBE_CONTEXT"
 ```
 
 `make install-capacity-manager` waits for dstack's rollout, checks that the
 selected project has the provider backend, then prepares the declared fleets.
+Before that it stops with a message if the proof-coordinator release is missing,
+because the manager reads its proof-work token from the Secret that release
+creates. It also waits for the withdrawal-processor rollout, because the
+initialization calls its capacity API. If the initialization fails, Make prints
+the Job and its Pod events. The Job removes its Pod at the deadline, so the
+events are what remains of the reason, such as a missing Secret.
 `capacityManager.fleet.action: create` is the default: a missing fleet is created
 with `nodes.min: 0`, `nodes.target: 0` and `nodes.max: maxWorkers`. No initial GPU
 instance is requested. A matching existing fleet is reused. `action: reuse`

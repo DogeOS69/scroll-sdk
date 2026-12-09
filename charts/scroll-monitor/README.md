@@ -24,11 +24,19 @@ The chart vendors the following dependencies:
 Helm installs CRDs only when a release is first installed. Before upgrading an
 existing release to a chart with a newer kube-prometheus-stack, apply the
 chart's CRDs; `make install-scroll-monitor` in `examples/` does this on every
-run:
+run. Render them with the release's values and keep the files from `crds/`
+directories (the Makefile's `CHART_CRDS` filter):
 
 ```shell
-helm show crds ./charts/scroll-monitor | kubectl apply --server-side --force-conflicts -f -
+helm template scroll-monitor ./charts/scroll-monitor --include-crds --values <release values> \
+  | <CHART_CRDS filter> | kubectl apply --server-side --force-conflicts -f -
 ```
+
+Do not use `helm show crds` here. It ignores subchart conditions
+([helm/helm#8508](https://github.com/helm/helm/issues/8508)) and also lists the
+disabled Loki `grafana-agent-operator` copies of `podlogs`, `podmonitors`,
+`probes` and `servicemonitors`. Those are older than the copies from Alloy and
+kube-prometheus-stack, and applying the stream installs whichever copy comes last.
 
 Promtail is not supported. Log and OTLP collection is provided by Grafana Alloy
 directly through the official Alloy chart dependency.
