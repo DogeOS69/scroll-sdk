@@ -18,8 +18,11 @@ groups:
       # ready row reaches that tier's max_wait, then publishes anyway. Such a wait does
       # not fire this rule; a row older than feeSpikeMaxWaitSeconds always does. Keep
       # feeSpikeMaxWaitSeconds at the longest max_wait in [publish].fee_spike_tiers.
+      # On an idle chain a ready row waits up to [publish].max_batch_wait (1h in the
+      # production example) by design, plus the time its transaction takes to confirm.
+      # Keep maxAgeSeconds above max_batch_wait; the default leaves 30 minutes.
       - alert: EthDAPublishBacklogStalled
-        timing: {"maxAgeSeconds": 3600, "feeSpikeMaxWaitSeconds": 21600}
+        timing: {"maxAgeSeconds": 5400, "feeSpikeMaxWaitSeconds": 21600}
         timingAnnotations: {"summary": "Ethereum DA publication backlog is older than __TIME_maxAgeSeconds__ seconds.", "description": "The oldest of {{ $value | printf \"%.0f\" }} ready but unpublished row(s) has waited more than __TIME_maxAgeSeconds__ seconds, and no fee-spike wait (at most __TIME_feeSpikeMaxWaitSeconds__ seconds) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors."}
         expr: >-
           max(
@@ -34,8 +37,8 @@ groups:
           severity: critical
           service: eth-da-submitter
         annotations:
-          summary: Ethereum DA publication backlog is older than one hour.
-          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than one hour, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
+          summary: Ethereum DA publication backlog is older than 90 minutes.
+          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than 90 minutes, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
 
       - alert: EthDASubmitterFailures
         # Error counters are created lazily. Label each counter before combining
@@ -199,44 +202,67 @@ groups:
           description: 'The last listunspent for {{ $labels.role }} address {{ $labels.address }} in job {{ $labels.job }} returned {{ $value | printf "%.0f" }} entries. Reconciliation of this address stops working at roughly 3M, and reading a listing near that size needs more than about 3 GiB of memory. A sustained climb is a dust flood; sweep the outputs before the listing reaches that size.'
 
       # Compare gauges at one-minute intervals. A decrease is not progress.
-      # Require an hour of history and a currently present series; do not add
-      # another pending hour on top of this rolling 60-minute window.
+      # An idle chain records few WF transactions: a checkpoint AdvanceL1 every
+      # advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks (360 in the
+      # SDK template, about 6h on mainnet) and an AdvanceL2 for each adopted batch.
+      # So the 60-minute window applies only while eligible deposits or adopted,
+      # unpaid withdrawals wait for the whole window; otherwise the rule waits
+      # idleWindow, which must exceed the checkpoint interval. Both paths require
+      # history at the window start and a currently present series.
       - alert: ProtocolStateWFTxNumberStalled
-        timing: {"step": "1m", "window": "60m"}
-        timingAnnotations: {"summary": "Protocol state has not recorded a new WF transaction for __TIME_window__.", "description": "Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not observed a new WF transaction in protocol state for __TIME_window__. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."}
+        timing: {"step": "1m", "window": "60m", "idleWindow": "8h"}
+        timingAnnotations: {"summary": "Protocol state has recorded no WF transaction for __TIME_window__ with work waiting, or for __TIME_idleWindow__.", "description": "Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not recorded a new WF transaction for __TIME_window__ while eligible deposits or adopted withdrawals waited, or for __TIME_idleWindow__ without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."}
         expr: >-
-          max_over_time((
-            max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"})
-            > bool
-            max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_step__)
-          )[__TIME_window__:__TIME_step__]) == 0
-          and max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_window__)
+          ((
+            max_over_time((
+              max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"})
+              > bool
+              max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_step__)
+            )[__TIME_window__:__TIME_step__]) == 0
+            and max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_window__)
+            and on (namespace) (min_over_time(((max by (namespace) ((withdrawal_processor_public_deposit_eligible_backlog > 0 and on (namespace, job, instance) __WP_PUBLIC_DEPOSIT_VALID__) or (withdrawal_processor_public_withdrawal_eligible_backlog > 0 and on (namespace, job, instance) __WP_PUBLIC_WITHDRAWAL_VALID__)) > bool 0) or on (namespace) (0 * max by (namespace) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"})))[__TIME_window__:__TIME_step__]) == 1)
+          ) or (
+            max_over_time((
+              max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"})
+              > bool
+              max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_step__)
+            )[__TIME_idleWindow__:__TIME_step__]) == 0
+            and max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"} offset __TIME_idleWindow__)
+          ))
           and max by (namespace, job) ({__name__=~"(l1_interface|withdrawal_processor)_protocol_state_wf_tx_number"})
         labels:
           severity: critical
         annotations:
-          summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-          description: 'Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job''s Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.'
+          summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+          description: 'Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job''s Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.'
 
-      # Compare gauges at one-minute intervals. A decrease is not progress.
-      # Require an hour of history and a currently present series; do not add
-      # another pending hour on top of this rolling 60-minute window.
+      # Same paths and windows as ProtocolStateWFTxNumberStalled.
       - alert: ReplayHeadWFTxNumberStalled
-        timing: {"step": "1m", "window": "60m"}
-        timingAnnotations: {"summary": "Withdrawal processor replay head has not advanced for __TIME_window__.", "description": "Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not replayed a new WF transaction for __TIME_window__. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast."}
+        timing: {"step": "1m", "window": "60m", "idleWindow": "8h"}
+        timingAnnotations: {"summary": "Withdrawal processor replay head has not advanced for __TIME_window__ with work waiting, or for __TIME_idleWindow__.", "description": "Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not replayed a new WF transaction for __TIME_window__ while eligible deposits or adopted withdrawals waited, or for __TIME_idleWindow__ without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast."}
         expr: >-
-          max_over_time((
-            max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number)
-            > bool
-            max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_step__)
-          )[__TIME_window__:__TIME_step__]) == 0
-          and max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_window__)
+          ((
+            max_over_time((
+              max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number)
+              > bool
+              max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_step__)
+            )[__TIME_window__:__TIME_step__]) == 0
+            and max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_window__)
+            and on (namespace) (min_over_time(((max by (namespace) ((withdrawal_processor_public_deposit_eligible_backlog > 0 and on (namespace, job, instance) __WP_PUBLIC_DEPOSIT_VALID__) or (withdrawal_processor_public_withdrawal_eligible_backlog > 0 and on (namespace, job, instance) __WP_PUBLIC_WITHDRAWAL_VALID__)) > bool 0) or on (namespace) (0 * max by (namespace) (withdrawal_processor_protocol_replay_wf_tx_number)))[__TIME_window__:__TIME_step__]) == 1)
+          ) or (
+            max_over_time((
+              max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number)
+              > bool
+              max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_step__)
+            )[__TIME_idleWindow__:__TIME_step__]) == 0
+            and max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number offset __TIME_idleWindow__)
+          ))
           and max by (namespace, job) (withdrawal_processor_protocol_replay_wf_tx_number)
         labels:
           severity: critical
         annotations:
-          summary: Withdrawal processor replay head has not advanced for 60 minutes.
-          description: 'Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.'
+          summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+          description: 'Job {{ $labels.job }} in namespace {{ $labels.namespace }} has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.'
 
       # Compare gauges at one-minute intervals. A decrease is not progress.
       # Use businessAlerts.l2BatchStallSeconds for history and the current series;

@@ -29,9 +29,13 @@ def series(name, labels, values):
 
 
 class RenderTests(unittest.TestCase):
-    def test_gates_are_off_by_default(self):
+    def test_only_the_l2_pending_work_gate_is_on_by_default(self):
         rules = rules_of(native())
-        self.assertNotIn('unless', rules['L2BatchHeightStalled']['expr'].split('== 0', 1)[1])
+        gated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': True}}))
+        self.assertEqual(rules['L2BatchHeightStalled']['expr'], gated['L2BatchHeightStalled']['expr'])
+        self.assertIn('[7200s:1m]', rules['L2BatchHeightStalled']['expr'])
+        ungated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': False}}))
+        self.assertNotIn('unless', ungated['L2BatchHeightStalled']['expr'].split('== 0', 1)[1])
         for name in ('ProofMaterializationQueueStalled', 'ProofWorkerQueueStalled'):
             self.assertNotIn('unless', rules[name]['expr'])
 
@@ -187,8 +191,10 @@ class PromtoolTests(unittest.TestCase):
 
     def test_l2_stall_distinguishes_idle_from_stalled(self):
         gated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': True, 'l2BatchStallSeconds': 600}}))
-        plain = rules_of(native({'businessAlerts': {'l2BatchStallSeconds': 600}}))
-        self.assertTrue(self.firing(plain, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'default still fires when idle')
+        plain = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': False, 'l2BatchStallSeconds': 600}}))
+        default = rules_of(native({'businessAlerts': {'l2BatchStallSeconds': 600}}))
+        self.assertTrue(self.firing(plain, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'ungated still fires when idle')
+        self.assertFalse(self.firing(default, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'default is gated')
         self.assertFalse(self.firing(gated, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'idle chain')
         self.assertTrue(self.firing(gated, 'L2BatchHeightStalled', self.l2_series(f'9{FLAT_30M}')), 'batch waiting all window')
         self.assertFalse(self.firing(gated, 'L2BatchHeightStalled', self.l2_series('5x20 9x10')), 'batch only just published')

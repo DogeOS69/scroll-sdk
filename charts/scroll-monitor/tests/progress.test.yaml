@@ -7,6 +7,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 59m
     alertname: ProtocolStateWFTxNumberStalled
@@ -19,8 +27,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
   - eval_time: 90m
     alertname: ProtocolStateWFTxNumberStalled
     exp_alerts:
@@ -29,13 +37,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
 - name: ProtocolStateWFTxNumberStalled-growing
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+1x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -48,6 +64,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 10+0x60 11+0x60
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -57,8 +81,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
   - eval_time: 61m
     alertname: ProtocolStateWFTxNumberStalled
     exp_alerts: []
@@ -70,6 +94,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 200-1x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -79,8 +111,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
   - eval_time: 90m
     alertname: ProtocolStateWFTxNumberStalled
     exp_alerts:
@@ -89,13 +121,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
 - name: ProtocolStateWFTxNumberStalled-recent-growth
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+0x29 1+0x100
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -111,13 +151,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
 - name: ProtocolStateWFTxNumberStalled-absent
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: _x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -130,6 +178,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 10+0x59 stale _x60
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -146,6 +202,14 @@ tests:
     values: 100+1x90
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="other-job",namespace="monitoring"}
     values: 100+1x90
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -155,8 +219,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
 - name: ProtocolStateWFTxNumberStalled-l1-interface
   interval: 1m
   input_series:
@@ -164,6 +228,14 @@ tests:
     values: 10+0x90
   - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 100+1x90
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ProtocolStateWFTxNumberStalled
@@ -173,13 +245,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new WF transaction for 60 minutes.
-        description: Job l1-interface in namespace monitoring has not observed a new WF transaction in protocol state for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: Job l1-interface in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast.
 - name: ReplayHeadWFTxNumberStalled-flat-zero
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 59m
     alertname: ReplayHeadWFTxNumberStalled
@@ -192,8 +272,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
   - eval_time: 90m
     alertname: ReplayHeadWFTxNumberStalled
     exp_alerts:
@@ -202,13 +282,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
 - name: ReplayHeadWFTxNumberStalled-growing
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+1x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -221,6 +309,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 10+0x60 11+0x60
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -230,8 +326,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
   - eval_time: 61m
     alertname: ReplayHeadWFTxNumberStalled
     exp_alerts: []
@@ -243,6 +339,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 200-1x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -252,8 +356,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
   - eval_time: 90m
     alertname: ReplayHeadWFTxNumberStalled
     exp_alerts:
@@ -262,13 +366,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
 - name: ReplayHeadWFTxNumberStalled-recent-growth
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 0+0x29 1+0x100
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -284,13 +396,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
 - name: ReplayHeadWFTxNumberStalled-absent
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: _x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -303,6 +423,14 @@ tests:
   input_series:
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
     values: 10+0x59 stale _x60
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -319,6 +447,14 @@ tests:
     values: 100+1x90
   - series: withdrawal_processor_protocol_replay_wf_tx_number{job="other-job",namespace="monitoring"}
     values: 100+1x90
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
   alert_rule_test:
   - eval_time: 60m
     alertname: ReplayHeadWFTxNumberStalled
@@ -328,8 +464,204 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Withdrawal processor replay head has not advanced for 60 minutes.
-        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes. If deposits or withdrawals are pending, they are not settling. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast.
+- name: ProtocolStateWFTxNumberStalled-idle
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x500
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 479m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 480m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: "Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."
+- name: ProtocolStateWFTxNumberStalled-idle-l1-interface
+  interval: 1m
+  input_series:
+  - series: l1_interface_protocol_state_wf_tx_number{job="l1-interface",namespace="monitoring"}
+    values: 10+0x500
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 480m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: l1-interface
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: "Job l1-interface in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."
+- name: ProtocolStateWFTxNumberStalled-pending-arrives-late
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x200
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+0x99 1+0x500
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  alert_rule_test:
+  - eval_time: 120m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 158m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 159m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: "Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."
+- name: ProtocolStateWFTxNumberStalled-withdrawal-pending
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_withdrawal_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_withdrawal_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_withdrawal_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  alert_rule_test:
+  - eval_time: 59m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: "Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."
+- name: ProtocolStateWFTxNumberStalled-invalid-snapshot
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 90m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+- name: ProtocolStateWFTxNumberStalled-pending-gap
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x29 _x10 1+0x100
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+60x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 90m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 105m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has recorded no WF transaction for 60 minutes with work waiting, or for 8 hours.
+        description: "Job withdrawal-processor in namespace monitoring has not recorded a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check this job's Dogecoin indexing and protocol replay; if both are current, check withdrawal-processor WF jobs, TSO signing, and broadcast."
+- name: ProtocolStateWFTxNumberStalled-stale-snapshot
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_state_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x120
+  - series: withdrawal_processor_public_deposit_eligible_backlog{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_valid{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  - series: withdrawal_processor_public_deposit_snapshot_timestamp_seconds{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 0+0x600
+  - series: up{instance="wp:9090",job="withdrawal-processor",namespace="monitoring"}
+    values: 1+0x600
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 90m
+    alertname: ProtocolStateWFTxNumberStalled
+    exp_alerts: []
+- name: ReplayHeadWFTxNumberStalled-idle
+  interval: 1m
+  input_series:
+  - series: withdrawal_processor_protocol_replay_wf_tx_number{job="withdrawal-processor",namespace="monitoring"}
+    values: 10+0x500
+  alert_rule_test:
+  - eval_time: 60m
+    alertname: ReplayHeadWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 479m
+    alertname: ReplayHeadWFTxNumberStalled
+    exp_alerts: []
+  - eval_time: 480m
+    alertname: ReplayHeadWFTxNumberStalled
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Withdrawal processor replay head has not advanced for 60 minutes with work waiting, or for 8 hours.
+        description: "Job withdrawal-processor in namespace monitoring has not replayed a new WF transaction for 60 minutes while eligible deposits or adopted withdrawals waited, or for 8 hours without them. An idle chain still records a checkpoint AdvanceL1 every advance_l1_frontier_stale_after_eligible_blocks Dogecoin blocks. Check replay status and Dogecoin indexing in this job; if both are current, check WF jobs, TSO signing, and broadcast."
 - name: L2BatchHeightStalled-flat-zero
   interval: 1m
   input_series:
@@ -339,13 +671,23 @@ tests:
   - eval_time: 60m
     alertname: L2BatchHeightStalled
     exp_alerts: []
+  - eval_time: 115m
+    alertname: L2BatchHeightStalled
+    exp_alerts: []
+  - eval_time: 119m
+    alertname: L2BatchHeightStalled
+    exp_alerts: []
   - eval_time: 120m
     alertname: L2BatchHeightStalled
-    exp_alerts: []
-  - eval_time: 124m
-    alertname: L2BatchHeightStalled
-    exp_alerts: []
-  - eval_time: 125m
+    exp_alerts:
+    - exp_labels:
+        job: withdrawal-processor
+        namespace: monitoring
+        severity: critical
+      exp_annotations:
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -353,37 +695,27 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
-  - eval_time: 155m
-    alertname: L2BatchHeightStalled
-    exp_alerts:
-    - exp_labels:
-        job: withdrawal-processor
-        namespace: monitoring
-        severity: critical
-      exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
 - name: L2BatchHeightStalled-growing
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
     values: 0+1x185
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 155m
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts: []
 - name: L2BatchHeightStalled-resume
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
-    values: 10+0x125 11+0x125
+    values: 10+0x120 11+0x125
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -391,12 +723,12 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
-  - eval_time: 126m
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+  - eval_time: 121m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 155m
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts: []
 - name: L2BatchHeightStalled-decreasing
@@ -405,7 +737,7 @@ tests:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
     values: 200-1x185
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -413,9 +745,9 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
-  - eval_time: 155m
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -423,21 +755,21 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
 - name: L2BatchHeightStalled-recent-growth
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
     values: 0+0x29 1+0x165
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 154m
+  - eval_time: 149m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 156m
+  - eval_time: 151m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -445,30 +777,30 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
 - name: L2BatchHeightStalled-absent
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
     values: _x185
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 155m
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts: []
 - name: L2BatchHeightStalled-disappeared
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
-    values: 10+0x124 stale _x125
+    values: 10+0x119 stale _x125
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 155m
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts: []
 - name: L2BatchHeightStalled-isolation
@@ -481,7 +813,7 @@ tests:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="other-job",namespace="monitoring"}
     values: 100+1x155
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -489,8 +821,8 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job withdrawal-processor in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
 - name: L2BatchHeightStalled-l1-interface
   interval: 1m
   input_series:
@@ -499,7 +831,7 @@ tests:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring"}
     values: 100+1x155
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts:
     - exp_labels:
@@ -507,19 +839,19 @@ tests:
         namespace: monitoring
         severity: critical
       exp_annotations:
-        summary: Protocol state has not recorded a new L2 batch for 7500 seconds.
-        description: Job l1-interface in namespace monitoring has not observed a higher L2 batch in protocol state for 7500 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
+        summary: Protocol state has not recorded a new L2 batch for 7200 seconds.
+        description: Job l1-interface in namespace monitoring has not observed a higher L2 batch in protocol state for 7200 seconds. Check Ethereum DA publication, L2 proof generation, and AdvanceL2 WF jobs. If ProtocolStateWFTxNumberStalled is also firing, start with WF jobs and TSO signing.
 - name: L2BatchHeightStalled-progress-across-pod-replacement-gap
   interval: 1m
   input_series:
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring",instance="old"}
-    values: 10x119 stale
+    values: 10x114 stale
   - series: withdrawal_processor_protocol_state_l2_batch_height{job="withdrawal-processor",namespace="monitoring",instance="new"}
-    values: _x121 11x64
+    values: _x116 11x69
   alert_rule_test:
-  - eval_time: 125m
+  - eval_time: 120m
     alertname: L2BatchHeightStalled
     exp_alerts: []
-  - eval_time: 155m
+  - eval_time: 150m
     alertname: L2BatchHeightStalled
     exp_alerts: []

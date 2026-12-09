@@ -473,7 +473,7 @@ alertTiming:
   # rules:
   #   FeeOracleStale: {for: 10m, maxAgeSeconds: 1800}
   #   DogecoinIndexerLag: {window: 5m}  # Includes the left-boundary comparison.
-  #   ProtocolStateWFTxNumberStalled: {window: 90m, step: 1m}
+  #   ProtocolStateWFTxNumberStalled: {window: 90m, step: 1m, idleWindow: 8h}
   #   ProofWorkerQueueStalled: {for: 15m, maxAgeSeconds: 7200}
   #   TSOSignerResponseSlow: {for: 10m, window: 15m, latencySeconds: 90}
   #   ServiceErrorLogs: {for: 0s, window: 10m, minLines: 1}
@@ -504,13 +504,18 @@ logAlerts:
 businessAlerts:
   enabled: true
   # Shared by L2BatchHeightStalled and Withdrawals health; integer seconds >= 60.
-  l2BatchStallSeconds: 7500
+  # The default pages when a published batch stays unadopted for two hours. The
+  # submitter seals an idle batch after up to 2h and publishes it up to 1h later, so
+  # adopted height can stay flat for over two hours on a healthy idle chain; the
+  # pending-work gate below keeps that quiet.
+  l2BatchStallSeconds: 7200
   # true fires L2BatchHeightStalled only if a published batch waited for the whole
-  # window, as the Withdrawals health rule already does. Use where the chain can
-  # idle longer than the window. It also fires for a job with a height while the DA
-  # inventory is empty. A stopped DA publisher, or a withdrawal-processor that stopped
-  # recording published batches, then needs its own alerts.
-  l2BatchRequirePendingWork: false
+  # window, as the Withdrawals health rule already does. It also fires for a job with
+  # a height while the DA inventory is empty. A stopped DA publisher is covered by
+  # EthDASubmitterNotReady and EthDAPublishBacklogStalled; a withdrawal-processor that
+  # stopped recording published batches looks idle to this rule. false fires on any
+  # window without adoption, so raise l2BatchStallSeconds above the longest idle gap.
+  l2BatchRequirePendingWork: true
   # true holds ProofWorkerQueueStalled while the family completed a proof within
   # maxAgeSeconds, and ProofMaterializationQueueStalled while any proof or work item
   # in the namespace completed (a batch waits on the proofs of its chunks), so a

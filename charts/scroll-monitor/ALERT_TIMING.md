@@ -22,6 +22,7 @@ alertTiming:
     ProtocolStateWFTxNumberStalled:
       window: 90m
       step: 1m
+      idleWindow: 8h
     ProofWorkerQueueStalled:
       for: 15m
       maxAgeSeconds: 7200
@@ -70,7 +71,7 @@ The following existing settings remain supported:
 
 | Existing setting | Default | Applies to |
 | --- | --- | --- |
-| `businessAlerts.l2BatchStallSeconds` | 7500 | L2 batch progress alert and Withdrawals public health; keep this shared window here. |
+| `businessAlerts.l2BatchStallSeconds` | 7200 | L2 batch progress alert and Withdrawals public health; keep this shared window here. |
 | `businessAlerts.jobMaxAgeSeconds` | 900 | `WFJobStalled` age threshold. |
 | `businessAlerts.publicationDeadlineSeconds` | 3600 | `EthDAPublicationFeeBlocked` publication age. |
 | `businessAlerts.proofStuckFor` | 5m | Exhausted proof retries and terminal L2 proof ranges. |
@@ -204,7 +205,7 @@ rules consistent with the associated business rules.
 | Alert | Default `for` | Optional query parameters and defaults |
 | --- | --- | --- |
 | `EthDASubmitterNotReady` | `2m` | — |
-| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 3600`, `feeSpikeMaxWaitSeconds: 21600` |
+| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 5400`, `feeSpikeMaxWaitSeconds: 21600` |
 | `EthDASubmitterFailures` | `0s` | `window: 10m` |
 | `WithdrawalInboxWorkerFailures` | `5m` | — |
 | `WithdrawalInboxWorkerStale` | `5m` | `maxAgeSeconds: 900` |
@@ -216,8 +217,8 @@ rules consistent with the associated business rules.
 | `TSOSignerMetricMissing` | `5m` | `snapshotMaxAgeSeconds: 120` |
 | `DogecoinIndexerLag` | `0s` | `window: 2m` |
 | `DogecoinWalletUnspentEntriesHigh` | `30m` | — |
-| `ProtocolStateWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
-| `ReplayHeadWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
+| `ProtocolStateWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m`, `idleWindow: 8h` |
+| `ReplayHeadWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m`, `idleWindow: 8h` |
 | `L2BatchHeightStalled` | `0s` | — |
 
 ### `dogeos.dstack` (default evaluation interval `30s`)

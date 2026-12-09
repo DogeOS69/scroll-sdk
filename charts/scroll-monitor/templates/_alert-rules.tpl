@@ -199,6 +199,9 @@
 {{- $_ := set $guards "__TSO_REGISTRY_VALID__" (include "scroll-monitor.snapshotGuard" (dict "valid" "tso_core_registry_snapshot_valid" "timestamp" "tso_core_registry_snapshot_timestamp_seconds")) -}}
 {{- $_ := set $guards "__TSO_STATUS_VALID__" (include "scroll-monitor.snapshotGuard" (dict "valid" "tso_core_metrics_snapshot_valid" "timestamp" "tso_core_observation_timestamp_seconds")) -}}
 {{- $_ := set $guards "__WP_WITHDRAWAL_BACKLOG_VALID__" (include "scroll-monitor.snapshotGuard" (dict "valid" "withdrawal_processor_public_withdrawal_backlog_lower_bound_valid" "timestamp" "withdrawal_processor_public_withdrawal_backlog_lower_bound_timestamp_seconds")) -}}
+{{- range $component := list "deposit" "withdrawal" -}}
+{{- $_ := set $guards (printf "__WP_PUBLIC_%s_VALID__" (upper $component)) (include "scroll-monitor.snapshotGuard" (dict "valid" (printf "withdrawal_processor_public_%s_snapshot_valid" $component) "timestamp" (printf "withdrawal_processor_public_%s_snapshot_timestamp_seconds" $component))) -}}
+{{- end -}}
 {{- range $source := list "jobs" "job_head" "proof_work" "wf_unconfirmed" "l2" "replay" -}}
 {{- $_ := set $guards (printf "__WP_%s_VALID__" (upper $source)) (include "scroll-monitor.snapshotGuard" (dict "valid" (printf "withdrawal_processor_protocol_snapshot_valid{source=%s}" ($source | quote)) "timestamp" (printf "withdrawal_processor_protocol_snapshot_timestamp_seconds{source=%s}" ($source | quote)))) -}}
 {{- end -}}
