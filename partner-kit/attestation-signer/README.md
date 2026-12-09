@@ -364,6 +364,34 @@ after updating these scripts, and only once the deployment's kit record is
 approved in Governance. Use the same stop → import → start; `start` refuses
 the old bundle. Keys, database and TOML are kept.
 
+## Upgrading to a new release
+
+A new Core release changes the signer image and the signer binary that this
+instance accepts. The pins are in two private files, and both must change:
+
+- `.env`: `SIGNER_IMAGE`, `SIGNER_RELEASE_VERSION`, `SIGNER_GIT_COMMIT` and
+  `SIGNER_POLICY_VERSION`, as the release owner gives them.
+- `attestation-signer.env`: `ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION`,
+  `ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT` and
+  `ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION`. Initialization copied
+  them from `.env` and never rewrites them. Set them to the same three values.
+
+If only `.env` changes, the new binary exits at startup with
+`ReleasePolicy("git_commit mismatch: allowed <old>, embedded <new>")`.
+`./signer.sh start` compares the two files first and names the field that
+differs.
+
+```bash
+./signer.sh stop
+# Take the stopped backup described below, then edit .env and attestation-signer.env.
+./signer.sh start
+./signer.sh check
+```
+
+Keep both files at mode 0600. If the release also comes with a new kit, import
+it between `stop` and `start` as in "Kit update". Never rerun initialization or
+key creation for an upgrade.
+
 ## Routine operation, backup and troubleshooting
 
 ```bash
