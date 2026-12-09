@@ -83,8 +83,10 @@ class PolicyTests(unittest.TestCase):
             base['withdrawal_processor_protocol_snapshot_valid'+scoped] = '1x130'
             base['withdrawal_processor_protocol_snapshot_timestamp_seconds'+scoped] = '0+60x130'
         tests = []
+        # The fixtures are laid out for a 7500 s window, independent of the chart default
+        # (checked in test_policy_inputs_are_validated).
         def scenario(name, series, expected, at='125m', cfg=None, window_seconds=None):
-            with patch.dict(health.L2_PROGRESS, windowSeconds=window_seconds or health.L2_PROGRESS['windowSeconds']):
+            with patch.dict(health.L2_PROGRESS, windowSeconds=window_seconds or 7500):
                 expr = health.l2_progress_query(cfg or config())
             tests.append({'name': name, 'interval': '1m',
                 'input_series': [{'series': k, 'values': v} for k, v in series.items()],

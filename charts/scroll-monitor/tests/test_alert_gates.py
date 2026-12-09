@@ -191,8 +191,10 @@ class PromtoolTests(unittest.TestCase):
 
     def test_l2_stall_distinguishes_idle_from_stalled(self):
         gated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': True, 'l2BatchStallSeconds': 600}}))
-        plain = rules_of(native({'businessAlerts': {'l2BatchStallSeconds': 600}}))
-        self.assertTrue(self.firing(plain, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'default still fires when idle')
+        plain = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': False, 'l2BatchStallSeconds': 600}}))
+        default = rules_of(native({'businessAlerts': {'l2BatchStallSeconds': 600}}))
+        self.assertTrue(self.firing(plain, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'ungated still fires when idle')
+        self.assertFalse(self.firing(default, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'default is gated')
         self.assertFalse(self.firing(gated, 'L2BatchHeightStalled', self.l2_series(f'5{FLAT_30M}')), 'idle chain')
         self.assertTrue(self.firing(gated, 'L2BatchHeightStalled', self.l2_series(f'9{FLAT_30M}')), 'batch waiting all window')
         self.assertFalse(self.firing(gated, 'L2BatchHeightStalled', self.l2_series('5x20 9x10')), 'batch only just published')
