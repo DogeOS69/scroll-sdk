@@ -22,6 +22,7 @@ alertTiming:
     ProtocolStateWFTxNumberStalled:
       window: 90m
       step: 1m
+      idleWindow: 8h
     ProofWorkerQueueStalled:
       for: 15m
       maxAgeSeconds: 7200
@@ -216,8 +217,8 @@ rules consistent with the associated business rules.
 | `TSOSignerMetricMissing` | `5m` | `snapshotMaxAgeSeconds: 120` |
 | `DogecoinIndexerLag` | `0s` | `window: 2m` |
 | `DogecoinWalletUnspentEntriesHigh` | `30m` | — |
-| `ProtocolStateWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
-| `ReplayHeadWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m` |
+| `ProtocolStateWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m`, `idleWindow: 8h` |
+| `ReplayHeadWFTxNumberStalled` | `0s` | `step: 1m`, `window: 60m`, `idleWindow: 8h` |
 | `L2BatchHeightStalled` | `0s` | — |
 
 ### `dogeos.dstack` (default evaluation interval `30s`)

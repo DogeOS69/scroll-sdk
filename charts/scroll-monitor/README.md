@@ -615,15 +615,32 @@ already supplies the same account metrics and labels.
 | `L2BatchHeightStalled` | L2 Batch Height — no increase for `businessAlerts.l2BatchStallSeconds` (default 7200 seconds / two hours) while a published batch waits; shared with Withdrawals health | l1-interface and withdrawal-processor |
 
 These critical alerts fire when the gauge has no positive step in a rolling
-window, sampled every minute: 60 minutes for WF/replay progress and
-`businessAlerts.l2BatchStallSeconds` for L2 batches. They evaluate independently per
-`namespace` and `job`, using the maximum across replicas of each service.
-Decreases are not progress, and resumed growth clears the condition at the next
-evaluation. A full window of history and a currently present series are required;
-there is no additional pending window. The WF/replay rules also alert during a
-traffic-free window, as they do not depend on a backlog; `L2BatchHeightStalled`
-needs published work by default (see below). Missing metrics are not classified as
-stalled progress; existing readiness/up alerts cover service availability.
+window, sampled every minute. They evaluate independently per `namespace` and
+`job`, using the maximum across replicas of each service. Decreases are not
+progress, and resumed growth clears the condition at the next evaluation. A full
+window of history and a currently present series are required; there is no
+additional pending window. Missing metrics are not classified as stalled progress;
+existing readiness/up alerts cover service availability.
+
+An idle chain records few WF transactions: a checkpoint AdvanceL1 each time
+`advance_l1_frontier_stale_after_eligible_blocks` eligible Dogecoin blocks pass
+(360 in the SDK Withdrawal Processor template, about six hours of mainnet blocks)
+and an AdvanceL2 for each adopted batch. The WF/replay rules therefore have two
+windows:
+
+- `window` (60 minutes) applies while the withdrawal-processor in the same
+  namespace reports eligible deposits or adopted, unpaid withdrawals at every
+  minute of the window (`withdrawal_processor_public_{deposit,withdrawal}_eligible_backlog`
+  from a valid snapshot under two minutes old). A minute without that evidence
+  restarts it.
+- `idleWindow` (8 hours) applies without that evidence. Keep it above the
+  checkpoint interval: `advance_l1_frontier_stale_after_eligible_blocks` times the
+  Dogecoin block interval, plus the time an AdvanceL1 takes to prove and sign.
+  Setting `idleWindow` equal to `window` restores a single window that also
+  fires on an idle chain.
+
+`L2BatchHeightStalled` uses `businessAlerts.l2BatchStallSeconds` and needs
+published work by default (see below).
 
 An eth-da-submitter fee-spike wait (up to 6 hours by default) also holds back the
 next AdvanceL2, so `L2BatchHeightStalled` and the Withdrawals health can fire during

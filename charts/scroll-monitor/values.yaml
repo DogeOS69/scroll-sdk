@@ -473,7 +473,7 @@ alertTiming:
   # rules:
   #   FeeOracleStale: {for: 10m, maxAgeSeconds: 1800}
   #   DogecoinIndexerLag: {window: 5m}  # Includes the left-boundary comparison.
-  #   ProtocolStateWFTxNumberStalled: {window: 90m, step: 1m}
+  #   ProtocolStateWFTxNumberStalled: {window: 90m, step: 1m, idleWindow: 8h}
   #   ProofWorkerQueueStalled: {for: 15m, maxAgeSeconds: 7200}
   #   TSOSignerResponseSlow: {for: 10m, window: 15m, latencySeconds: 90}
   #   ServiceErrorLogs: {for: 0s, window: 10m, minLines: 1}
