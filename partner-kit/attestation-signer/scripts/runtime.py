@@ -236,6 +236,15 @@ def validate_rpc_config(root):
 
 KIT_COMMAND = ['-c', '/etc/dogeos-partner/attestation-signer.toml']
 
+# The image pins in .env and the binary allowlist that init wrote to
+# attestation-signer.env must name the same release. The signer refuses to
+# start (ReleasePolicy mismatch) when only the image side was upgraded.
+RELEASE_PINS = {
+    'SIGNER_RELEASE_VERSION': 'ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION',
+    'SIGNER_GIT_COMMIT': 'ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT',
+    'SIGNER_POLICY_VERSION': 'ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION',
+}
+
 
 def check_service(service, host_root):
     """The resolved service must run the kit's own command and mount active-bundle/ at /etc/dogeos."""
@@ -244,6 +253,13 @@ def check_service(service, host_root):
     require(len(kit_mounts) == 1 and kit_mounts[0].get('type') == 'bind' and kit_mounts[0].get('target') == '/etc/dogeos'
             and kit_mounts[0].get('source') == host_root + '/active-bundle' and kit_mounts[0].get('read_only') is True,
             'Compose must mount only active-bundle, read-only, at /etc/dogeos')
+
+
+def check_release_pins(root, environment):
+    settings = env_values(regular(root / '.env'))
+    for image_pin, allowed in RELEASE_PINS.items():
+        require(environment.get(allowed) == settings.get(image_pin),
+                f'{allowed} in attestation-signer.env differs from {image_pin} in .env; update both for the new release (README: Upgrading to a new release)')
 
 
 def prestart(root, compose, host_root):
@@ -255,6 +271,7 @@ def prestart(root, compose, host_root):
     for field in sorted(BRIDGE_FIELDS):
         require(environment.get(field) == kit_env[field], 'Operator configuration overrides the deployment kit field ' + field)
     reject_rpc_overrides(environment)
+    check_release_pins(root, environment)
     validate_rpc_config(root)
     print('Active deployment kit and RPC file configuration checked. Independent ownership of the sources still requires operator review.')
 

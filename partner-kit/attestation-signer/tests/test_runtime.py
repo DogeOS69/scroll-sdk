@@ -29,6 +29,10 @@ class RuntimeTests(unittest.TestCase):
         (self.root / 'identity.json').write_text(json.dumps(self.identity))
         for name in ['attestation-signer.env', 'transport.key', 'attestation-signer.toml', 'operator.env']:
             (self.root / name).write_text('private operator-owned fixture')
+        shutil.copyfile(Path(__file__).parents[1] / '.env.example', self.root / '.env')
+        settings = runtime.env_values((self.root / '.env').read_bytes())
+        # What init writes to attestation-signer.env from the .env image pins.
+        self.pins = {allowed: settings[pin] for pin, allowed in runtime.RELEASE_PINS.items()}
         self.original = {p.name: p.read_bytes() for p in self.root.iterdir()}
         self.digest = FIXTURE_DIGEST
 
@@ -121,10 +125,30 @@ class RuntimeTests(unittest.TestCase):
         config.write_text((Path(__file__).parents[1] / 'attestation-signer.toml').read_text().replace('.example.invalid', '.test'))
         config.chmod(0o600)
         (self.root / 'operator.env').unlink()
-        self.prestart(self.service(dict(kit_env)))
+        self.prestart(self.service({**kit_env, **self.pins}))
         for field, value in [('ATTESTATION_SIGNER_POLICY_MODE', 'observe'), ('ATTESTATION_SIGNER_TSO_URL', 'https://tso.attacker.test')]:
             with self.assertRaisesRegex(ValueError, field):
-                self.prestart(self.service({**kit_env, field: value}))
+                self.prestart(self.service({**kit_env, **self.pins, field: value}))
+
+    def test_image_upgrade_without_the_binary_allowlist_is_rejected_at_start(self):
+        self.install()
+        kit_env = runtime.env_values((self.root / 'active-bundle' / 'deployment-kit.env').read_bytes())
+        config = self.root / 'attestation-signer.toml'
+        config.write_text((Path(__file__).parents[1] / 'attestation-signer.toml').read_text().replace('.example.invalid', '.test'))
+        config.chmod(0o600)
+        (self.root / 'operator.env').unlink()
+        dotenv = self.root / '.env'
+        old_commit = self.pins['ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT']
+        new_commit = 'f' * 40
+        # Only the image side moved to the new release.
+        dotenv.write_text(dotenv.read_text().replace(old_commit, new_commit))
+        with self.assertRaisesRegex(ValueError, 'ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT'):
+            self.prestart(self.service({**kit_env, **self.pins}))
+        # A missing allowlist entry is rejected the same way.
+        without_policy = {k: v for k, v in self.pins.items() if k != 'ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION'}
+        with self.assertRaisesRegex(ValueError, 'ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION'):
+            self.prestart(self.service({**kit_env, **without_policy, 'ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT': new_commit}))
+        self.prestart(self.service({**kit_env, **self.pins, 'ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT': new_commit}))
 
     def test_compose_must_mount_the_kit_and_run_the_kit_command(self):
         self.install()
