@@ -657,6 +657,37 @@ tests:
       exp_annotations:
         description: Publication has pending work older than the configured deadline and recurring execution/blob fee-cap or replacement fee-cap blocks. Pending transaction limits and unavailable fee samples are excluded. Review the fee policy and account balance.
         summary: Fee constraints are blocking Ethereum DA publication past its deadline.
+- name: EthDAPublishBacklogStalled stays quiet through the scheduled publication wait
+  interval: 1m
+  input_series:
+  - series: eth_da_publish_ready_backlog{namespace="monitoring",job="eth-da-submitter",instance="one"}
+    values: 1x30
+  - series: eth_da_publish_oldest_ready_age_seconds{namespace="monitoring",job="eth-da-submitter",instance="one"}
+    values: 3500+60x30
+  alert_rule_test:
+  - eval_time: 29m
+    alertname: EthDAPublishBacklogStalled
+    exp_alerts: []
+- name: EthDAPublishBacklogStalled fires once a row outlasts the default age
+  interval: 1m
+  input_series:
+  - series: eth_da_publish_ready_backlog{namespace="monitoring",job="eth-da-submitter",instance="one"}
+    values: 1x30
+  - series: eth_da_publish_oldest_ready_age_seconds{namespace="monitoring",job="eth-da-submitter",instance="one"}
+    values: 5000+60x30
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: EthDAPublishBacklogStalled
+    exp_alerts: []
+  - eval_time: 20m
+    alertname: EthDAPublishBacklogStalled
+    exp_alerts:
+    - exp_labels:
+        service: eth-da-submitter
+        severity: critical
+      exp_annotations:
+        summary: Ethereum DA publication backlog is older than 90 minutes.
+        description: The oldest of 1 ready but unpublished row(s) has waited more than 90 minutes, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.
 - name: EthDAPublishBacklogStalled holds during a fee-spike wait
   interval: 1m
   input_series:
@@ -687,8 +718,8 @@ tests:
         service: eth-da-submitter
         severity: critical
       exp_annotations:
-        summary: Ethereum DA publication backlog is older than one hour.
-        description: The oldest of 40 ready but unpublished row(s) has waited more than one hour, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.
+        summary: Ethereum DA publication backlog is older than 90 minutes.
+        description: The oldest of 40 ready but unpublished row(s) has waited more than 90 minutes, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.
 - name: EthDAPublishBacklogStalled is not held by other deferral reasons or a past wait
   interval: 1m
   input_series:
@@ -708,5 +739,5 @@ tests:
         service: eth-da-submitter
         severity: critical
       exp_annotations:
-        summary: Ethereum DA publication backlog is older than one hour.
-        description: The oldest of 40 ready but unpublished row(s) has waited more than one hour, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.
+        summary: Ethereum DA publication backlog is older than 90 minutes.
+        description: The oldest of 40 ready but unpublished row(s) has waited more than 90 minutes, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.

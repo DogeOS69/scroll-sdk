@@ -380,8 +380,8 @@ alertTiming:
 
 businessAlerts:
   enabled: true
-  # Shared L2 stall window: two-hour batch interval plus five minutes.
-  l2BatchStallSeconds: 7500
+  # Pages when a published batch stays unadopted for two hours (pending-work gate on).
+  l2BatchStallSeconds: 7200
   # Populate from the active bridge policy for exact per-role quorum checks.
   requiredSignersByRole: {}
 

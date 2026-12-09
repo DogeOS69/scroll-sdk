@@ -612,7 +612,7 @@ already supplies the same account metrics and labels.
 | --- | --- | --- |
 | `ProtocolStateWFTxNumberStalled` | Protocol State WF Tx Number | l1-interface and withdrawal-processor |
 | `ReplayHeadWFTxNumberStalled` | Replay Head WF Tx Number | withdrawal-processor |
-| `L2BatchHeightStalled` | L2 Batch Height — no increase for `businessAlerts.l2BatchStallSeconds` (default 7500 seconds / 125 minutes); shared with Withdrawals health | l1-interface and withdrawal-processor |
+| `L2BatchHeightStalled` | L2 Batch Height — no increase for `businessAlerts.l2BatchStallSeconds` (default 7200 seconds / two hours) while a published batch waits; shared with Withdrawals health | l1-interface and withdrawal-processor |
 
 These critical alerts fire when the gauge has no positive step in a rolling
 window, sampled every minute: 60 minutes for WF/replay progress and
@@ -620,8 +620,9 @@ window, sampled every minute: 60 minutes for WF/replay progress and
 `namespace` and `job`, using the maximum across replicas of each service.
 Decreases are not progress, and resumed growth clears the condition at the next
 evaluation. A full window of history and a currently present series are required;
-there is no additional pending window. This also alerts during a traffic-free
-window, as it does not depend on a backlog. Missing metrics are not classified as
+there is no additional pending window. The WF/replay rules also alert during a
+traffic-free window, as they do not depend on a backlog; `L2BatchHeightStalled`
+needs published work by default (see below). Missing metrics are not classified as
 stalled progress; existing readiness/up alerts cover service availability.
 
 An eth-da-submitter fee-spike wait (up to 6 hours by default) also holds back the
@@ -630,17 +631,27 @@ a long spike when `businessAlerts.l2BatchStallSeconds` is shorter than the wait 
 the normal proving and adoption time. The rule keeps that page: the chain is not
 adopting batches. Raise the window if the wait should stay quiet.
 
-Where the chain can idle for longer than the window, such as a devnet, set
-`businessAlerts.l2BatchRequirePendingWork: true`. The alert then fires only if a
-published batch stayed ahead of that job for the whole window, which is how the
-Withdrawals health rule already behaves, so an idle chain does not change the public
-page. Each job is compared with the DA height separately, so one job catching up does
-not hide another that is stuck. It stays off by default because a stall can also look
-idle to this rule: a DA publisher that has stopped publishing, or a withdrawal-processor
-that has stopped recording published batches. That height comes from its local database,
-so its snapshot stays valid and fresh. Without a valid, fresh DA height it fires as
-before, and it also fires for a job with a height while the DA inventory is empty. A
-chain that has not published a batch yet counts as idle.
+`businessAlerts.l2BatchRequirePendingWork` is `true` by default. The alert then
+fires only if a published batch stayed ahead of that job for the whole window, which
+is how the Withdrawals health rule already behaves. The defaults page when a
+published batch stays unadopted for two hours. This matches the core recommendation
+for AdvanceL2 age, which `AdvanceL2AdoptionDelayed` warns on after 30 minutes. With
+the production submitter policy (an idle batch seals after up to 2 hours and is
+published up to 1 hour later), adopted height can stay flat for more than two hours
+on a healthy idle chain, and the gate keeps that quiet. Each job is compared with
+the DA height separately, so one job catching up does not hide another that is
+stuck.
+
+A stall can also look idle to this rule: a DA publisher that has stopped
+publishing, or a withdrawal-processor that has stopped recording published batches.
+The first is covered by `EthDASubmitterNotReady` and `EthDAPublishBacklogStalled`.
+The second has no separate alert. That height comes from the processor's local
+database, so its snapshot stays valid and fresh. Without a valid, fresh DA height
+the rule fires as before, and it also fires for a job with a height while the DA
+inventory is empty. A chain that has not published a batch yet counts as idle. Set
+the gate to `false` to page on any window without adoption. In that case, raise
+`l2BatchStallSeconds` above the longest idle gap, which is about the batch seal
+time plus the publication wait plus adoption time.
 
 `ProofMaterializationQueueStalled` and `ProofWorkerQueueStalled` key on the age of
 the oldest item, so they also fire while a large backlog drains normally. With

@@ -120,7 +120,8 @@ class StatusPageTests(unittest.TestCase):
         groups = json.loads(alert_cm["data"]["rules.json"])["groups"]
         alert = next(r for g in groups for r in g["rules"] if r["alert"] == "L2BatchHeightStalled")
         expr = shared["expr"].replace("__SELECTOR__", shared["selector"]).replace("__LABELS__", "namespace, job").replace("__WINDOW__", f'{shared["windowSeconds"]}s')
-        self.assertEqual(alert["expr"], f"({expr}) == 0")
+        # The shared progress expression leads; the default pending-work gate follows it.
+        self.assertTrue(alert["expr"].startswith(f"({expr}) == 0 unless on (namespace, job) "), alert["expr"])
         spec = next(d for d in docs if d["kind"] == "Prometheus")["spec"]
         for name in ["scroll-monitor-status-node-sync", "scroll-monitor-status-delivery"]:
             monitor = next(d for d in docs if d["kind"] == "ServiceMonitor" and d["metadata"]["name"] == name)

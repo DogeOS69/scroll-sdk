@@ -148,11 +148,11 @@ severity is needed.
 
 Withdrawals reuses the progress expression and configured window from
 `L2BatchHeightStalled`. Set `businessAlerts.l2BatchStallSeconds` in scroll-monitor
-values (integer seconds, minimum 60; default 7500 seconds / 125 minutes):
+values (integer seconds, minimum 60; default 7200 seconds / two hours):
 
 ```yaml
 businessAlerts:
-  l2BatchStallSeconds: 7500
+  l2BatchStallSeconds: 7200
 ```
 
 The expression lives in `scripts/l2-batch-progress.json`. Helm injects the same
@@ -161,7 +161,10 @@ shared definition mounted by the status-page evaluator. Changing the value also
 rolls the evaluator through its configuration checksum. The CLI does not generate
 a separate expression or timeout, so CLI regeneration is unnecessary. When using
 `helm upgrade --reuse-values` from an older chart, explicitly supply this new value
-with `--set businessAlerts.l2BatchStallSeconds=7500` or an overriding values file.
+with `--set businessAlerts.l2BatchStallSeconds=7200` or an overriding values file.
+Reused values also keep an older `businessAlerts.l2BatchRequirePendingWork: false`;
+pass `--set businessAlerts.l2BatchRequirePendingWork=true` to get the current
+default.
 Only an increase in adopted L2 batch height counts as progress. A decrease does
 not establish recovery, and AdvanceL1 WF progress cannot substitute for AdvanceL2.
 The shared expression also compares current height with the window-start height,

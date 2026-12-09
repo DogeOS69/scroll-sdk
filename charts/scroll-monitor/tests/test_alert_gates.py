@@ -29,9 +29,13 @@ def series(name, labels, values):
 
 
 class RenderTests(unittest.TestCase):
-    def test_gates_are_off_by_default(self):
+    def test_only_the_l2_pending_work_gate_is_on_by_default(self):
         rules = rules_of(native())
-        self.assertNotIn('unless', rules['L2BatchHeightStalled']['expr'].split('== 0', 1)[1])
+        gated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': True}}))
+        self.assertEqual(rules['L2BatchHeightStalled']['expr'], gated['L2BatchHeightStalled']['expr'])
+        self.assertIn('[7200s:1m]', rules['L2BatchHeightStalled']['expr'])
+        ungated = rules_of(native({'businessAlerts': {'l2BatchRequirePendingWork': False}}))
+        self.assertNotIn('unless', ungated['L2BatchHeightStalled']['expr'].split('== 0', 1)[1])
         for name in ('ProofMaterializationQueueStalled', 'ProofWorkerQueueStalled'):
             self.assertNotIn('unless', rules[name]['expr'])
 

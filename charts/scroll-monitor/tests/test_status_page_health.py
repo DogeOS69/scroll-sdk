@@ -58,7 +58,7 @@ class PolicyTests(unittest.TestCase):
                 health.policy(value)
         self.assertEqual(health.seconds('12m'), 720)
         self.assertEqual(health.policy({})['depositDeadlineSeconds'], 0)
-        self.assertEqual(health.L2_PROGRESS['windowSeconds'], 7500)
+        self.assertEqual(health.L2_PROGRESS['windowSeconds'], 7200)
 
     def test_modes_and_unconfigured_rules(self):
         c = config()

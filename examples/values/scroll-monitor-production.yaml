@@ -404,7 +404,7 @@ alertTiming:
 businessAlerts:
   enabled: true
   # Shared by L2BatchHeightStalled and Withdrawals health; integer seconds >= 60.
-  l2BatchStallSeconds: 7500
+  l2BatchStallSeconds: 7200
   # Populate from the active bridge policy for exact per-role quorum checks.
   requiredSignersByRole: {}
 

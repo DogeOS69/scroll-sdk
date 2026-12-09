@@ -70,7 +70,7 @@ The following existing settings remain supported:
 
 | Existing setting | Default | Applies to |
 | --- | --- | --- |
-| `businessAlerts.l2BatchStallSeconds` | 7500 | L2 batch progress alert and Withdrawals public health; keep this shared window here. |
+| `businessAlerts.l2BatchStallSeconds` | 7200 | L2 batch progress alert and Withdrawals public health; keep this shared window here. |
 | `businessAlerts.jobMaxAgeSeconds` | 900 | `WFJobStalled` age threshold. |
 | `businessAlerts.publicationDeadlineSeconds` | 3600 | `EthDAPublicationFeeBlocked` publication age. |
 | `businessAlerts.proofStuckFor` | 5m | Exhausted proof retries and terminal L2 proof ranges. |
@@ -204,7 +204,7 @@ rules consistent with the associated business rules.
 | Alert | Default `for` | Optional query parameters and defaults |
 | --- | --- | --- |
 | `EthDASubmitterNotReady` | `2m` | — |
-| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 3600`, `feeSpikeMaxWaitSeconds: 21600` |
+| `EthDAPublishBacklogStalled` | `5m` | `maxAgeSeconds: 5400`, `feeSpikeMaxWaitSeconds: 21600` |
 | `EthDASubmitterFailures` | `0s` | `window: 10m` |
 | `WithdrawalInboxWorkerFailures` | `5m` | — |
 | `WithdrawalInboxWorkerStale` | `5m` | `maxAgeSeconds: 900` |

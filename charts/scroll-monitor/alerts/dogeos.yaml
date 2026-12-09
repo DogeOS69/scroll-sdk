@@ -18,8 +18,11 @@ groups:
       # ready row reaches that tier's max_wait, then publishes anyway. Such a wait does
       # not fire this rule; a row older than feeSpikeMaxWaitSeconds always does. Keep
       # feeSpikeMaxWaitSeconds at the longest max_wait in [publish].fee_spike_tiers.
+      # On an idle chain a ready row waits up to [publish].max_batch_wait (1h in the
+      # production example) by design, plus the time its transaction takes to confirm.
+      # Keep maxAgeSeconds above max_batch_wait; the default leaves 30 minutes.
       - alert: EthDAPublishBacklogStalled
-        timing: {"maxAgeSeconds": 3600, "feeSpikeMaxWaitSeconds": 21600}
+        timing: {"maxAgeSeconds": 5400, "feeSpikeMaxWaitSeconds": 21600}
         timingAnnotations: {"summary": "Ethereum DA publication backlog is older than __TIME_maxAgeSeconds__ seconds.", "description": "The oldest of {{ $value | printf \"%.0f\" }} ready but unpublished row(s) has waited more than __TIME_maxAgeSeconds__ seconds, and no fee-spike wait (at most __TIME_feeSpikeMaxWaitSeconds__ seconds) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors."}
         expr: >-
           max(
@@ -34,8 +37,8 @@ groups:
           severity: critical
           service: eth-da-submitter
         annotations:
-          summary: Ethereum DA publication backlog is older than one hour.
-          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than one hour, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
+          summary: Ethereum DA publication backlog is older than 90 minutes.
+          description: 'The oldest of {{ $value | printf "%.0f" }} ready but unpublished row(s) has waited more than 90 minutes, and no fee-spike wait (at most six hours) explains it. Check the submitter logs, Ethereum fee limits, account balance, and RPC errors.'
 
       - alert: EthDASubmitterFailures
         # Error counters are created lazily. Label each counter before combining
