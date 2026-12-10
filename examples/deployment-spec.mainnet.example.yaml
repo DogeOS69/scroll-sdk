@@ -218,7 +218,7 @@ bridge:
   feeRateSatsPerKvb: 1000000
   targetAmountsSats:
     sequencer: 42069000  # Exactly 0.42069 DOGE; initial sequencer payment must be vout 0.
-    feeWallet: 100000000  # Example funding budget; review for mainnet operation.
+    feeWallet: 200000000  # 2 DOGE example funding budget; review for mainnet operation.
     bridge: 1000000000
   confirmationsRequired: 6
   # Bridge service fees, separate from network gas and initial wallet funding.
