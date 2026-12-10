@@ -25,6 +25,11 @@ manager:
   # Worker startup evidence; this is not a manager Pod readiness probe.
   workerReadinessFile: ""
   proofWorkBaseUrl: http://withdrawal-processor:9300
+  # Proof-coordinator prover gateway, e.g. http://proof-coordinator:7788 (needs a
+  # Core image with dogeos-core #2044 and workerCredentialMaster). Set, a worker
+  # proving an eager chunk task is not stopped mid-proof. Empty keeps the
+  # previous behaviour, and older images, which reject the flag, keep working.
+  proverGatewayBaseUrl: ""
   policy: ""
   pollIntervalMs: 5000
   provisioningTimeoutSeconds: 900

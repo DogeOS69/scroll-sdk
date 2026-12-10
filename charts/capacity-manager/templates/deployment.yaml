@@ -2,6 +2,9 @@
 {{- if and $legacyWorkerToken .Values.workerCredentialMaster }}
 {{- fail "Set either manager.workerTokenSecret (deprecated, pre-dogeos-core #1598 images) or workerCredentialMaster, not both" }}
 {{- end }}
+{{- if and .Values.manager.proverGatewayBaseUrl (not .Values.workerCredentialMaster) }}
+{{- fail "manager.proverGatewayBaseUrl requires workerCredentialMaster" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -55,6 +58,10 @@ spec:
             - {{ required "workerIdPrefix is required" .Values.manager.workerIdPrefix | quote }}
             - --proof-work-base-url
             - {{ .Values.manager.proofWorkBaseUrl | quote }}
+            {{- if .Values.manager.proverGatewayBaseUrl }}
+            - --prover-gateway-base-url
+            - {{ .Values.manager.proverGatewayBaseUrl | quote }}
+            {{- end }}
             - --poll-interval-ms
             - {{ .Values.manager.pollIntervalMs | quote }}
             - --dstack-server-url
