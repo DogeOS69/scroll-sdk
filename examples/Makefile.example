@@ -367,7 +367,7 @@ delete-l2-reth-bootnode:
 
 # Explicit opt-in: starts the Core loop and may rent paid GPU instances.
 CAPACITY_MANAGER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/capacity-manager
-CAPACITY_MANAGER_CHART_VERSION ?= 0.1.11
+CAPACITY_MANAGER_CHART_VERSION ?= 0.1.12
 .PHONY: install-capacity-manager pause-capacity-manager
 # The initialization hook reads the proof-work token from the Secret that
 # install-proof-coordinator creates and calls the withdrawal-processor capacity

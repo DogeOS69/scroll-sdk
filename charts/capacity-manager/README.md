@@ -12,6 +12,14 @@ to reuse an existing unannotated account; the Pod still disables token automount
 master. The manager reads it as
 `--worker-credential-master-file` and mints each run's own credential. Never mount this Secret key on a worker.
 
+`manager.proverGatewayBaseUrl` (chart 0.1.12+, Core image with dogeos-core
+#2044) points the manager at the proof-coordinator prover gateway, for example
+`http://proof-coordinator:7788`. Eager chunk tasks run under coordinator-only
+leases that the withdrawal-processor capacity summary does not show; with the
+gateway set, the manager pauses eager dispatch before it may stop a worker and
+holds scale-down until the running eager tasks end. It authenticates with a
+credential minted from `workerCredentialMaster`. Leave it empty for older images.
+
 `manager.workerReadinessFile` optionally asks the remote worker to write its
 startup evidence. Verify that evidence against the current dstack run ID; a
 Ready manager Pod does not establish GPU worker readiness.
