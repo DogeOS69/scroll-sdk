@@ -66,11 +66,21 @@ configMaps:
       DOGEOS_ETH_DA_SUBMITTER_PROTOCOL_CONTEXT_JSON: "/app/protocol_context.json"
 
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__RPC_URL: "<TODO>"
-      # Fee cap defaults are provided by eth_da_submitter. If overriding via env,
-      # keep the inner TOML string quotes, for example: '"50000000000"'.
-      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_BLOB_BASE_FEE_WEI: '"50000000000"'
-      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MIN_PRIORITY_FEE_WEI: '"2000000000"'
-      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_FEE_PER_GAS_WEI: ""
+      # eth_da_submitter sets no hard fee caps by default and a 0.1 gwei tip.
+      # A cap has no time limit: above it, publication defers for as long as the
+      # fee stays high. From Core v0.3.0-beta.10, publish.fee_spike_tiers waits
+      # out real spikes for a limited time (Core #1736), so set both caps far
+      # above any real spike. Plain integer strings in wei, no inner TOML quotes.
+      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_BLOB_BASE_FEE_WEI: "1000000000000"
+      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MIN_PRIORITY_FEE_WEI: "100000000"
+      # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_FEE_PER_GAS_WEI: "1000000000000"
+      # Fee-spike wait tiers (Core v0.3.0-beta.10+). Unset keeps the default
+      # (3x for 2h, 5x for 4h, 10x for 6h). '[]' turns the wait off, which the
+      # eth_da_submitter README advises where the blob base fee sits at 1 wei
+      # (a chain with no blob demand, such as a devnet on Sepolia). Keep
+      # scroll-monitor's alertTiming.rules.EthDAPublishBacklogStalled
+      # .feeSpikeMaxWaitSeconds at the longest max_wait.
+      # DOGEOS_ETH_DA_SUBMITTER_PUBLISH__FEE_SPIKE_TIERS: '[{min_ratio=3,max_wait="2h"},{min_ratio=5,max_wait="4h"},{min_ratio=10,max_wait="6h"}]'
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__CONFIRMATION_DEPTH: "1"
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__FINALIZATION_DEPTH: "64"
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__CONFIRMER_POLL_INTERVAL_MS: "12000"

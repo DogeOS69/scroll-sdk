@@ -154,6 +154,17 @@ configMaps:
       # DOGEOS_ETH_DA_SUBMITTER_PUBLISH__MAX_BLOBS_PER_WINDOW: "<TODO>" # Optional per-window budget; unset by default.
       DOGEOS_ETH_DA_SUBMITTER_PUBLISH__BUDGET_WINDOW: "1h"
       DOGEOS_ETH_DA_SUBMITTER_PUBLISH__ALLOW_LIVENESS_BUDGET_OVERRIDE: "true"
+      # Fee-spike wait (Core v0.3.0-beta.10+). Unset keeps the default tiers:
+      # 3x for 2h, 5x for 4h, 10x for 6h, where the ratio is the larger of the
+      # base fee and the blob base fee over its own 24 h median. '[]' turns
+      # the wait off, which the eth_da_submitter README advises where the blob
+      # base fee sits at 1 wei (a chain with no blob demand, such as a devnet on
+      # Sepolia): there a tiny price move reads as a large ratio and can hold
+      # publication for up to 6 h. Keep scroll-monitor's
+      # alertTiming.rules.EthDAPublishBacklogStalled.feeSpikeMaxWaitSeconds at
+      # the longest max_wait; the deployment-spec field
+      # ethereumDa.publish.feeSpikeTiers sets both.
+      # DOGEOS_ETH_DA_SUBMITTER_PUBLISH__FEE_SPIKE_TIERS: "[]"
 
       DOGEOS_ETH_DA_SUBMITTER_STORE__SUBMITTER_DB_PATH: "/app/data/submitter.sqlite"
       DOGEOS_ETH_DA_SUBMITTER_STORE__LIFECYCLE_DB_PATH: "/app/data/submitter.sqlite"
