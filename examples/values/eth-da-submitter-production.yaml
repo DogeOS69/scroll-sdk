@@ -158,8 +158,9 @@ configMaps:
       # 3x for 2h, 5x for 4h, 10x for 6h, where the ratio is the larger of the
       # base fee and the blob base fee over its own 24 h median. '[]' turns
       # the wait off, which the eth_da_submitter README advises where the blob
-      # base fee sits near 1 wei (Sepolia, devnets): there any price rise reads
-      # as a large ratio and holds publication for 6 h. Keep scroll-monitor's
+      # base fee sits at 1 wei (a chain with no blob demand, such as a devnet on
+      # Sepolia): there a tiny price move reads as a large ratio and can hold
+      # publication for up to 6 h. Keep scroll-monitor's
       # alertTiming.rules.EthDAPublishBacklogStalled.feeSpikeMaxWaitSeconds at
       # the longest max_wait; the deployment-spec field
       # ethereumDa.publish.feeSpikeTiers sets both.

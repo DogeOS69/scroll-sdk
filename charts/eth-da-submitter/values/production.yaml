@@ -76,10 +76,10 @@ configMaps:
       # DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__MAX_FEE_PER_GAS_WEI: "1000000000000"
       # Fee-spike wait tiers (Core v0.3.0-beta.10+). Unset keeps the default
       # (3x for 2h, 5x for 4h, 10x for 6h). '[]' turns the wait off, which the
-      # eth_da_submitter README advises where the blob base fee sits near 1 wei
-      # (Sepolia, devnets). Keep scroll-monitor's
-      # alertTiming.rules.EthDAPublishBacklogStalled.feeSpikeMaxWaitSeconds at
-      # the longest max_wait.
+      # eth_da_submitter README advises where the blob base fee sits at 1 wei
+      # (a chain with no blob demand, such as a devnet on Sepolia). Keep
+      # scroll-monitor's alertTiming.rules.EthDAPublishBacklogStalled
+      # .feeSpikeMaxWaitSeconds at the longest max_wait.
       # DOGEOS_ETH_DA_SUBMITTER_PUBLISH__FEE_SPIKE_TIERS: '[{min_ratio=3,max_wait="2h"},{min_ratio=5,max_wait="4h"},{min_ratio=10,max_wait="6h"}]'
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__CONFIRMATION_DEPTH: "1"
       DOGEOS_ETH_DA_SUBMITTER_ETHEREUM__FINALIZATION_DEPTH: "64"
