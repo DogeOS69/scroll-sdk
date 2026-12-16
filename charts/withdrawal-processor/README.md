@@ -1,6 +1,6 @@
 # withdrawal-processor
 
-![Version: 0.1.29](https://img.shields.io/badge/Version-0.1.29-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.1.29](https://img.shields.io/badge/Version-0.1.30-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 A Helm chart for the DOGEOS Withdrawal Processor
 
@@ -14,6 +14,19 @@ settings before installation. Regenerate values with a CLI containing
 scroll-sdk-cli #77 and deploy a matching beta.6 WP image; older binaries do
 not understand the new signer directory. See the
 [beta.6 rollout checklist](../../examples/core-beta6-configuration.md).
+
+## Hybrid signer transport keys
+
+Chart 0.1.30 renders `transportMldsaPubkey` as `transport_mldsa_pubkey`, for
+dogeos-core #2018 (hybrid secp256k1 + ML-DSA-65 signer transport
+authentication). `transportPubkey` and `transportMldsaPubkey` must be set
+together, and a pull signer needs both. Copy them from the signer's
+`dogeos/attestation-signer-descriptor/v2` (`attestation_signer
+--print-identity`); the ML-DSA-65 key is 3904 hex characters, and the WP
+checks its exact format at startup. A WP built before #2018 rejects
+`transport_mldsa_pubkey` as an unknown field, so deploy this chart with a WP,
+TSO and signer release that contains #2018, all together, as the Core [signer transport runbook](https://github.com/DogeOS69/dogeos-core/blob/v0.3.0-develop/docs/runbooks/signer-transport-auth.md#coordinated-rollout-and-rollback)
+describes.
 
 ## Maintainers
 

@@ -24,8 +24,11 @@ data:
 {{- if not (has $delivery (list "push" "pull")) }}
 {{- fail "tsoSigners.delivery must be push or pull" }}
 {{- end }}
-{{- if and (eq $delivery "pull") (or .uri (empty .transportPubkey) (empty .publicKeyOverride)) }}
-{{- fail "a pull tsoSigner needs publicKeyOverride and transportPubkey, and no uri" }}
+{{- if ne (empty .transportPubkey) (empty .transportMldsaPubkey) }}
+{{- fail "tsoSigners.transportPubkey and transportMldsaPubkey must be set together (Core #2018 hybrid transport auth)" }}
+{{- end }}
+{{- if and (eq $delivery "pull") (or .uri (empty .transportPubkey) (empty .transportMldsaPubkey) (empty .publicKeyOverride)) }}
+{{- fail "a pull tsoSigner needs publicKeyOverride, transportPubkey and transportMldsaPubkey, and no uri" }}
 {{- end }}
 {{- if and (eq $delivery "push") (empty .uri) }}
 {{- fail "a push tsoSigner needs uri" }}
@@ -44,6 +47,9 @@ data:
 {{- end }}
 {{- with .transportPubkey }}
     transport_pubkey = "{{ . }}"
+{{- end }}
+{{- with .transportMldsaPubkey }}
+    transport_mldsa_pubkey = "{{ . }}"
 {{- end }}
 {{- with .signatureMode }}
     signature_mode = "{{ . }}"

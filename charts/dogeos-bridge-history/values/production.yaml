@@ -72,9 +72,10 @@ config:
   api_listen_address: "0.0.0.0:8080"                       # predefined
   protocol_context_json: "/app/protocol_context.json"      # predefined, see persistence.protocol-context
   genesis_json_path: "/app/genesis/genesis.json"           # predefined, see persistence.genesis
+  opening_kind: "fresh_genesis"                            # fresh_genesis, or upgrade_genesis for a reopening (see README)
   shutdown_timeout_ms: 90000                               # below termination.gracePeriodSeconds
   dogecoin_indexer:
-    start_height: 0                                        # <TODO> the DogeOS genesis boundary on Dogecoin
+    start_height: 0                                        # <TODO> the DogeOS scan start on Dogecoin
     confirmations: 1                                       # predefined
     poll_interval_ms: 10000                                # predefined
   l2:

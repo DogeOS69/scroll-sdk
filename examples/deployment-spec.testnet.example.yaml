@@ -204,12 +204,15 @@ bridge:
     - name: partner-a
       attestationPubkey: REPLACE_WITH_PARTNER_A_ATTESTATION_PUBLIC_KEY
       transportPubkey: REPLACE_WITH_PARTNER_A_TRANSPORT_PUBLIC_KEY
+      transportMldsaPubkey: REPLACE_WITH_PARTNER_A_ML_DSA_65_TRANSPORT_PUBLIC_KEY
     - name: partner-b
       attestationPubkey: REPLACE_WITH_PARTNER_B_ATTESTATION_PUBLIC_KEY
       transportPubkey: REPLACE_WITH_PARTNER_B_TRANSPORT_PUBLIC_KEY
+      transportMldsaPubkey: REPLACE_WITH_PARTNER_B_ML_DSA_65_TRANSPORT_PUBLIC_KEY
     - name: partner-c
       attestationPubkey: REPLACE_WITH_PARTNER_C_ATTESTATION_PUBLIC_KEY
       transportPubkey: REPLACE_WITH_PARTNER_C_TRANSPORT_PUBLIC_KEY
+      transportMldsaPubkey: REPLACE_WITH_PARTNER_C_ML_DSA_65_TRANSPORT_PUBLIC_KEY
     threshold: 2
   recovery:
     # Compressed public keys, in multisig order; see deployment-spec.md.

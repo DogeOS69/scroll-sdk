@@ -267,7 +267,8 @@ externalSecrets:
 # This will be used by the Helm template to create a ConfigMap
 # which is then mounted as /app/config/signers.toml
 # Push entries carry a uri; pull entries (external attestation signers) carry
-# none and pin publicKeyOverride and transportPubkey instead.
+# none and pin publicKeyOverride, transportPubkey and transportMldsaPubkey
+# instead (the descriptor's transportPubkey and transportMldsaPubkey).
 tsoSigners:
   - network: "testnet"
     uri: "http://cubesigner-signer:3000"
@@ -280,6 +281,7 @@ tsoSigners:
     delivery: "pull"
     publicKeyOverride: "<66-hex attestation pubkey>"
     transportPubkey: "<66-hex transport pubkey>"
+    transportMldsaPubkey: "<3904-hex ML-DSA-65 transport pubkey>"
     signatureMode: "ecdsa"
 
 # Persistence Configuration
