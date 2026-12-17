@@ -18,10 +18,12 @@ Run from a private copy of this kit (see README.md):
   ./signer.sh start
   ./signer.sh check
   ./signer.sh inspect ROTATION_EXPORT
+  ./signer.sh stage-transport [--image NEW_SIGNER_IMAGE@sha256:DIGEST]
+  ./signer.sh activate-transport
   ./signer.sh stop
   ./signer.sh logs
 KMS creates cloud resources ONLY with explicit --create-key. Existing keys use GetPublicKey.
-Public keys: public-identity.json (named pair) and identity.json (core upload format).
+Public keys: public-identity.json (named) and identity.json (core upload format).
 EOF
 }
 case "${1:---help}" in --help|-h) usage; exit 0 ;; esac
@@ -86,7 +88,7 @@ case "$action" in
     mkdir .init.lock 2>/dev/null || fail 'Initialization is locked; inspect any interrupted operation before removing .init.lock.'
     trap 'rmdir "$root/.init.lock"' EXIT
     "${py[@]}" --network none --entrypoint python "$python_image" /workspace/scripts/runtime.py prepare "$name"
-    pins=(--release-version "$(setting SIGNER_RELEASE_VERSION)" --git-commit "$(setting SIGNER_GIT_COMMIT)" --signing-policy-version "$(setting SIGNER_POLICY_VERSION)")
+    pins=(--signer-image "$(setting SIGNER_IMAGE)" --release-version "$(setting SIGNER_RELEASE_VERSION)" --git-commit "$(setting SIGNER_GIT_COMMIT)" --signing-policy-version "$(setting SIGNER_POLICY_VERSION)")
     # Refuse incomplete local identity before any cloud mutation.
     count=0
     for f in attestation-signer.env transport.key public-identity.json; do
@@ -97,7 +99,7 @@ case "$action" in
     done
     [ "$count" = 0 ] || [ "$count" = 3 ] || fail 'Incomplete identity; restore it instead of generating another.'
     if [ "$count" = 0 ]; then
-      for f in identity.json data active-bundle; do
+      for f in identity.json data active-bundle transport-next; do
         [ ! -e "$f" ] && [ ! -L "$f" ] || fail 'Existing runtime state without a complete identity; restore the original identity.'
       done
     fi
@@ -151,13 +153,34 @@ case "$action" in
     fi
     bash scripts/init-keys.sh --name "$name" --network "$network" --out "$root" "${pins[@]}" "${kms_args[@]}"
     mkdir -p data
-    echo 'Public identity: ./public-identity.json and ./identity.json. Next: register the paired public keys in DogeOS Governance.'
+    echo 'Public identity: ./public-identity.json and ./identity.json. Next: register the public keys in DogeOS Governance.'
     ;;
   identity)
     [ "$#" = 0 ] || fail 'identity takes no arguments.'
     [ -f public-identity.json ] && [ ! -L public-identity.json ] || fail 'Initialize first.'
     cat public-identity.json
     echo 'Upload format: ./identity.json (public only). Never upload the entire directory.'
+    ;;
+  stage-transport)
+    # The current signer keeps running: only transport-next/ is written.
+    case "$#:${1:-}" in
+      0:) image=$(setting SIGNER_IMAGE) ;;
+      2:--image) image=$2 ;;
+      *) fail 'Usage: ./signer.sh stage-transport [--image NEW_SIGNER_IMAGE@sha256:DIGEST]' ;;
+    esac
+    [ ! -e transport-next ] && [ ! -L transport-next ] || fail 'transport-next/ already exists. Activate it, or remove it if its public keys were never registered.'
+    bash scripts/init-keys.sh --stage-transport --network "$(setting ATTESTATION_SIGNER_NETWORK attestation-signer.env)" --out "$root" --signer-image "$image"
+    echo 'Staged in ./transport-next; the active transport key is unchanged. Next: send ./transport-next/identity.json to DogeOS Governance.'
+    ;;
+  activate-transport)
+    [ "$#" = 0 ] || fail 'activate-transport takes no arguments.'
+    protect_outputs
+    assert_stopped
+    [ -d transport-next ] && [ ! -L transport-next ] || fail 'Run ./signer.sh stage-transport first.'
+    # The image now pinned in .env must read the staged key as the registered identity.
+    identity=$(bash scripts/transport-identity.sh "$(setting SIGNER_IMAGE)" transport-next/transport.key "$(setting ATTESTATION_SIGNER_NETWORK attestation-signer.env)") \
+      || fail 'The signer image in .env cannot read the staged transport key. Update the release pins first (README: Upgrading to a new release).'
+    printf '%s' "$identity" | "${py[@]}" -i --network none --entrypoint python "$python_image" /workspace/scripts/runtime.py activate-transport
     ;;
   import)
     [ "$#" = 2 ] || fail 'Usage: ./signer.sh import DEPLOYMENT_KIT_DIR AUTHENTICATED_MANIFEST_SHA256'

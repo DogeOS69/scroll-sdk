@@ -5,7 +5,7 @@ out=$(cd -- "${1:?output directory required}" && pwd -P)
 ignore="$out/.gitignore"
 [ ! -L "$ignore" ] && { [ ! -e "$ignore" ] || [ -f "$ignore" ]; } \
   || { echo 'Expected a regular .gitignore file.' >&2; exit 1; }
-patterns=(attestation-signer.env transport.key .env aws.env operator.env aws/ .kms/ data/ '*.before-rotation-*')
+patterns=(attestation-signer.env transport.key .env aws.env operator.env aws/ .kms/ data/ .key-init.lock/ transport-next/ transport-next.done/ '*.before-rotation-*')
 # Existing tracked templates/scripts are fine. Only refuse already tracked
 # secret outputs; ignoring them cannot remove their contents from Git history.
 if command -v git >/dev/null && git -C "$out" rev-parse --is-inside-work-tree >/dev/null 2>&1; then

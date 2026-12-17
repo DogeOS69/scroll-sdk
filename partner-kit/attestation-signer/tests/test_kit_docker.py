@@ -84,8 +84,43 @@ os.execv(os.environ['REAL_DOCKER'], [os.environ['REAL_DOCKER'], *sys.argv[1:]])
         self.assertEqual(json.loads(exported.stdout), json.loads(original['identity.json']))
         public = self.run_kit('identity')
         self.assert_ok(public)
-        self.assertNotIn((self.root / 'transport.key').read_text().strip(), public.stdout)
+        for field in ['secp256k1_secret', 'mldsa65_seed']:
+            self.assertNotIn(json.loads((self.root / 'transport.key').read_text())[field], public.stdout)
         self.assertFalse((self.base / 'aws-calls').exists())
+
+    def test_a_single_hex_transport_key_is_staged_and_activated_without_touching_the_attestation_key(self):
+        init = ['init', '--name', 'test-move', '--network', 'testnet']
+        self.assert_ok(self.run_kit(*init))
+        # The beta.10 form of this directory: a single-hex key and records without the ML-DSA-65 key.
+        key = self.root / 'transport.key'
+        key.write_text(json.loads(key.read_text())['secp256k1_secret'] + '\n')
+        core, named = (json.loads((self.root / name).read_text()) for name in ['identity.json', 'public-identity.json'])
+        for record in [core, named]:
+            del record['transportMldsaPubkey'], record['transportAuthSuite']
+        (self.root / 'identity.json').write_text(json.dumps({**core, 'schema': 'dogeos/attestation-signer-descriptor/v1'}))
+        (self.root / 'public-identity.json').write_text(json.dumps(named))
+        files = ['attestation-signer.env', 'transport.key', 'public-identity.json', 'identity.json', '.env']
+        old = {name: (self.root / name).read_bytes() for name in files}
+        refused = self.run_kit(*init)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('Moving to the hybrid transport key', refused.stderr)
+        self.assertNotIn(old['transport.key'].decode().strip(), refused.stdout + refused.stderr)
+        self.assertNotEqual(self.run_kit('activate-transport').returncode, 0)
+        self.assert_ok(self.run_kit('stage-transport'))
+        self.assertNotEqual(self.run_kit('stage-transport').returncode, 0)
+        self.assertEqual({name: (self.root / name).read_bytes() for name in files}, old)
+        staged = json.loads((self.root / 'transport-next/identity.json').read_text())
+        self.assertEqual(staged['publicKey'], core['publicKey'])
+        self.assertNotEqual(staged['transportPubkey'], core['transportPubkey'])
+        self.assert_ok(self.run_kit('activate-transport'))
+        self.assertEqual(json.loads((self.root / 'identity.json').read_text()), staged)
+        self.assertEqual([p.read_bytes() for p in self.root.glob('transport.key.before-rotation-*')], [old['transport.key']])
+        self.assertEqual((self.root / 'attestation-signer.env').read_bytes(), old['attestation-signer.env'])
+        self.assertFalse((self.root / 'transport-next').exists())
+        # The result is a complete identity, and the same commands rotate it again.
+        self.assert_ok(self.run_kit(*init))
+        self.assert_ok(self.run_kit('stage-transport'))
+        self.assert_ok(self.run_kit('activate-transport'))
 
     def test_kms_created_once_and_resumes_after_get_failure(self):
         args = ['init', '--name', 'test-kms', '--network', 'testnet', '--backend', 'aws-kms', '--kms-region', 'us-east-1', '--create-key']

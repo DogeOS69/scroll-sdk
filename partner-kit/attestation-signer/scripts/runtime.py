@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
+import time
 import tomllib
 from urllib.parse import urlparse
 import urllib.request
@@ -68,6 +70,46 @@ def prepare(root, name):
     print('Workspace ready; attestation-signer.toml and aws.env stay private.')
 
 
+DESCRIPTOR_SCHEMA = 'dogeos/attestation-signer-descriptor/v2'
+TRANSPORT_FIELDS = ['transportPubkey', 'transportMldsaPubkey', 'transportAuthSuite']
+
+
+def core_identity(path):
+    identity = json.loads(regular(path))
+    require(identity['schema'] != 'dogeos/attestation-signer-descriptor/v1',
+            'identity.json is a v1 descriptor without an ML-DSA-65 transport key (README: Moving to the hybrid transport key)')
+    require(identity['schema'] == DESCRIPTOR_SCHEMA, 'Use core --print-identity JSON')
+    return identity
+
+
+def activate_transport(root, derived):
+    """Replace the transport key and its public records with transport-next/, keeping dated copies."""
+    staged = root / 'transport-next'
+    # The key goes last: until then the old key still has its own file name.
+    names = ['public-identity.json', 'identity.json', 'transport.key']
+    require({p.name for p in staged.iterdir() if p.suffix != '.tmp'} == set(names), 'transport-next/ must hold exactly the staged key and its two public files')
+    files = {name: regular(staged / name) for name in names}
+    identity = core_identity(staged / 'identity.json')
+    active = json.loads(regular(root / 'identity.json'))
+    require(all(identity[field] == active[field] for field in ['network', 'publicKey']), 'The staged transport key belongs to another signer identity')
+    require(all(identity[field] == derived[field] for field in ['network', *TRANSPORT_FIELDS]), 'The staged transport key does not match its identity.json')
+    suffix = time.strftime('.before-rotation-%Y%m%dT%H%M%SZ', time.gmtime())
+    for name in names:
+        current = regular(root / name)
+        if current == files[name]:
+            continue  # An interrupted activation already replaced this one.
+        put_private(root / (name + suffix), current)
+        replacement = staged / (name + '.tmp')
+        replacement.unlink(missing_ok=True)
+        put_private(replacement, files[name])
+        os.replace(replacement, root / name)
+    done = root / 'transport-next.done'
+    shutil.rmtree(done, ignore_errors=True)
+    staged.rename(done)
+    shutil.rmtree(done)
+    print(f'New transport key active; the previous files are kept as *{suffix}. Start only after the bridge operator has registered the new keys.')
+
+
 BRIDGE_FIELDS = {
     'ATTESTATION_SIGNER_POLICY_MODE', 'ATTESTATION_SIGNER_NETWORK',
     'ATTESTATION_SIGNER_PROTOCOL_CONTEXT_JSON', 'ATTESTATION_SIGNER_ARTIFACT_ALLOWED_ORIGINS',
@@ -107,8 +149,7 @@ def verify_kit(folder, expected, identity_file):
     require(kit['schema'] == 'dogeos/deployment-kit/v1', 'Unsupported deployment kit schema')
     require(kit['policy_mode'] == 'enforce', 'Expected enforce mode')
     require(isinstance(kit['kit_version'], str) and re.fullmatch(r'k-[0-9a-f]{12}', kit['kit_version']), 'Invalid kit version')
-    identity = json.loads(regular(identity_file))
-    require(identity['schema'] == 'dogeos/attestation-signer-descriptor/v1', 'Use core --print-identity JSON')
+    identity = core_identity(identity_file)
     require(identity['network'] == kit['network'], 'Kit is for another network than this signer')
     require(re.fullmatch(r'0x[0-9a-f]{64}', kit['protocol_instance_id']), 'Invalid protocol instance id')
     context, verifier = kit['protocol_context'], kit['advance_l2_verifier']
@@ -276,19 +317,23 @@ def prestart(root, compose, host_root):
     print('Active deployment kit and RPC file configuration checked. Independent ownership of the sources still requires operator review.')
 
 
-def check_report(identity, report):
+def check_report(identity, report, health):
     require(report.get('contract') == 'attestation_evidence_v2', 'Unexpected policy contract')
     require(report.get('public_key', '').removeprefix('0x').lower() == identity['publicKey'], 'Running attestation identity mismatch')
     # The pinned runtime serializes Dogecoin mainnet using bitcoin::Network.
     expected_network = 'bitcoin' if identity['network'] == 'mainnet' else identity['network']
     require(report.get('network') in (identity['network'], expected_network), 'Running network mismatch')
     require(report.get('policy_mode') == 'enforce', 'Signer is not enforcing policy')
+    transport = health.get('transport_auth') or {}
+    require([transport.get('transport_pubkey'), transport.get('transport_mldsa_pubkey'), transport.get('suite')] == [identity[field] for field in TRANSPORT_FIELDS],
+            'Running transport keys differ from identity.json; run ./signer.sh start')
     for capability in ['advance_l1', 'advance_l2']:
         rows = [row for row in report.get('v2_capabilities', []) if row.get('capability') == capability]
         require(len(rows) == 1 and rows[0].get('production_serving') is True, f'{capability} is not serving; inspect local /policy')
-    return {'identityMatches': True, 'advanceL1': True, 'advanceL2': True,
+    return {'identityMatches': True, 'transportKeysMatch': True, 'advanceL1': True, 'advanceL2': True,
+            'tsoState': (health.get('tso') or {}).get('state'),
             'tsoAuthenticatedPolling': 'bridge_operator_confirmation_required',
-            'note': 'Future rotation allowlists are not required. This is local readiness, not proof of TSO connection or real signing.'}
+            'note': 'Future rotation allowlists are not required. tsoState connected means the TSO accepted an authenticated poll; it is not proof of real signing.'}
 
 
 def main():
@@ -300,13 +345,16 @@ def main():
         install(root, Path('/kit'), sys.argv[2])
     elif action == 'prestart':
         prestart(root, json.load(sys.stdin), sys.argv[2])
+    elif action == 'activate-transport':
+        activate_transport(root, json.load(sys.stdin))
     elif action == 'verify':
         verify_active(root)
     elif action == 'check':
         identity = json.loads(regular(root / 'identity.json'))
-        with urllib.request.urlopen('http://127.0.0.1:4040/policy', timeout=5) as response:
-            report = json.load(response)
-        print(json.dumps(check_report(identity, report), indent=2))
+        def local(path):
+            with urllib.request.urlopen('http://127.0.0.1:4040' + path, timeout=5) as response:
+                return json.load(response)
+        print(json.dumps(check_report(identity, local('/policy'), local('/health')), indent=2))
     else:
         raise ValueError('Unknown action')
 

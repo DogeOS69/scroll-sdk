@@ -25,7 +25,10 @@ class RuntimeTests(unittest.TestCase):
         self.root.mkdir()
         self.bundle = Path(tmp.name) / 'received'
         shutil.copytree(FIXTURE, self.bundle)
-        self.identity = {'schema': 'dogeos/attestation-signer-descriptor/v1', 'network': 'testnet', 'publicKey': 'test-public-key', 'transportPubkey': 'test-transport-key'}
+        self.identity = {'schema': 'dogeos/attestation-signer-descriptor/v2', 'network': 'testnet', 'publicKey': 'test-public-key', 'transportPubkey': 'test-transport-key',
+                         'transportMldsaPubkey': 'test-mldsa-key', 'transportAuthSuite': 'dogeos-signer-auth-v1-secp256k1-ml-dsa-65'}
+        self.health = {'transport_auth': {'suite': self.identity['transportAuthSuite'], 'transport_pubkey': 'test-transport-key', 'transport_mldsa_pubkey': 'test-mldsa-key'},
+                       'tso': {'state': 'connected'}}
         (self.root / 'identity.json').write_text(json.dumps(self.identity))
         for name in ['attestation-signer.env', 'transport.key', 'attestation-signer.toml', 'operator.env']:
             (self.root / name).write_text('private operator-owned fixture')
@@ -178,6 +181,9 @@ class RuntimeTests(unittest.TestCase):
         self.original['identity.json'] = json.dumps({**self.identity, 'schema': 'other'}).encode()
         (self.root / 'identity.json').write_bytes(self.original['identity.json'])
         self.assert_rejected('print-identity')
+        self.original['identity.json'] = json.dumps({**self.identity, 'schema': 'dogeos/attestation-signer-descriptor/v1'}).encode()
+        (self.root / 'identity.json').write_bytes(self.original['identity.json'])
+        self.assert_rejected('Moving to the hybrid transport key')
 
     def test_missing_verifier_is_rejected(self):
         (self.bundle / 'advance-l2-agg-verifying-key.bin').unlink()
@@ -223,23 +229,83 @@ class RuntimeTests(unittest.TestCase):
                   'policy_mode': 'enforce', 'v2_capabilities': [
                       {'capability': name, 'production_serving': True} for name in ['advance_l1', 'advance_l2']]}
         for network in ['mainnet', 'bitcoin']:
-            self.assertTrue(runtime.check_report(identity, {**report, 'network': network})['identityMatches'])
+            self.assertTrue(runtime.check_report(identity, {**report, 'network': network}, self.health)['identityMatches'])
         for network in ['testnet', 'regtest', 'unknown', None]:
             with self.assertRaisesRegex(ValueError, 'network mismatch'):
-                runtime.check_report(identity, {**report, 'network': network})
+                runtime.check_report(identity, {**report, 'network': network}, self.health)
         self.assertEqual(identity['network'], 'mainnet')
         with self.assertRaisesRegex(ValueError, 'network mismatch'):
-            runtime.check_report(self.identity, {**report, 'network': 'bitcoin'})
+            runtime.check_report(self.identity, {**report, 'network': 'bitcoin'}, self.health)
 
     def test_unapproved_future_rotations_do_not_block_normal_readiness(self):
         report = {'contract': 'attestation_evidence_v2', 'network': 'testnet', 'public_key': self.identity['publicKey'], 'policy_mode': 'enforce', 'production_v2_ready': False, 'v2_capabilities': [{'capability': name, 'production_serving': serving} for name, serving in [('advance_l1', True), ('advance_l2', True), ('rotate_key', False), ('rotate_sequencer_signer', False)]]}
-        self.assertTrue(runtime.check_report(self.identity, report)['advanceL2'])
+        checked = runtime.check_report(self.identity, report, self.health)
+        self.assertTrue(checked['advanceL2'])
+        self.assertEqual(checked['tsoState'], 'connected')
+        for transport in [None, {**self.health['transport_auth'], 'transport_mldsa_pubkey': 'old-mldsa-key'}]:
+            with self.assertRaisesRegex(ValueError, 'transport keys differ'):
+                runtime.check_report(self.identity, report, {**self.health, 'transport_auth': transport})
         for field, value in [('public_key', 'wrong'), ('network', 'mainnet'), ('policy_mode', 'observe')]:
             with self.assertRaises(ValueError):
-                runtime.check_report(self.identity, {**report, field: value})
+                runtime.check_report(self.identity, {**report, field: value}, self.health)
         report['v2_capabilities'][1]['production_serving'] = False
         with self.assertRaisesRegex(ValueError, 'advance_l2'):
-            runtime.check_report(self.identity, report)
+            runtime.check_report(self.identity, report, self.health)
+
+    def stage(self, **changes):
+        staged = self.root / 'transport-next'
+        staged.mkdir()
+        identity = {**self.identity, 'transportPubkey': 'new-transport-key', 'transportMldsaPubkey': 'new-mldsa-key', **changes}
+        files = {'identity.json': json.dumps(identity), 'public-identity.json': 'new public record', 'transport.key': 'new key'}
+        for name, text in files.items():
+            (staged / name).write_text(text)
+        return identity, files
+
+    def test_activation_swaps_the_transport_key_and_keeps_the_previous_files(self):
+        # A signer from before the hybrid transport key has a v1 descriptor.
+        v1 = {'schema': 'dogeos/attestation-signer-descriptor/v1', 'network': 'testnet', 'publicKey': 'test-public-key', 'transportPubkey': 'test-transport-key'}
+        old = {'identity.json': json.dumps(v1), 'public-identity.json': 'old public record', 'transport.key': 'old key'}
+        for name, text in old.items():
+            (self.root / name).write_text(text)
+        identity, new = self.stage()
+        # An interrupted activation: one file already replaced, one temporary copy left.
+        (self.root / 'public-identity.json').write_text(new['public-identity.json'])
+        (self.root / 'transport-next/identity.json.tmp').write_text('partial')
+        runtime.activate_transport(self.root, identity)
+        for name, text in new.items():
+            self.assertEqual((self.root / name).read_text(), text)
+        for name in ['identity.json', 'transport.key']:
+            backups = list(self.root.glob(name + '.before-rotation-*'))
+            self.assertEqual([p.read_text() for p in backups], [old[name]])
+            self.assertEqual(backups[0].stat().st_mode & 0o777, 0o600)
+        self.assertEqual(list(self.root.glob('transport-next*')), [])
+
+    def test_activation_refuses_another_identity_or_a_key_the_image_reads_differently(self):
+        (self.root / 'public-identity.json').write_text('old public record')
+        self.original['public-identity.json'] = b'old public record'
+        for changes, derived, message in [({'publicKey': 'other'}, {}, 'another signer'), ({'network': 'mainnet'}, {}, 'another signer'),
+                                          ({}, {'transportMldsaPubkey': 'other'}, 'does not match'), ({}, {'transportPubkey': 'other'}, 'does not match')]:
+            identity, _ = self.stage(**changes)
+            with self.assertRaisesRegex(ValueError, message):
+                runtime.activate_transport(self.root, {**identity, **derived})
+            self.assert_operator_files_unchanged()
+            shutil.rmtree(self.root / 'transport-next')
+        identity, _ = self.stage()
+        (self.root / 'transport-next/transport.key').unlink()
+        with self.assertRaisesRegex(ValueError, 'exactly'):
+            runtime.activate_transport(self.root, identity)
+        self.assert_operator_files_unchanged()
+
+    def test_release_pins_are_filled_and_the_legacy_compose_files_agree(self):
+        kit = Path(__file__).parents[1]
+        example = (kit / '.env.example').read_text()
+        pins = runtime.env_values(example.encode())
+        legacy = runtime.env_values((kit / 'docker-compose/.env.example').read_bytes())
+        for pin, allowed in runtime.RELEASE_PINS.items():
+            if allowed in legacy:
+                self.assertEqual(legacy[allowed], pins[pin])
+        for name in ['.env.example', 'docker-compose/.env.example', 'docker-compose/docker-compose.yml']:
+            self.assertNotIn('REPLACE_WITH_RELEASE', (kit / name).read_text(), name + ': fill the pins of a Core release that contains #2018')
 
     def test_rpc_json_overrides_are_rejected_even_if_empty_without_echoing_values(self):
         for field in runtime.SOURCE_ENV_OVERRIDES:
