@@ -1,7 +1,7 @@
 // Disposable keys only. Assertions deliberately never dump private buffers.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {createHash} from 'node:crypto'
+import {createECDH, createHash, randomBytes} from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,23 +11,47 @@ import {test} from 'node:test'
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const scripts = path.join(repo, 'partner-kit/attestation-signer/scripts')
 const files = ['attestation-signer.env', 'transport.key', 'public-identity.json']
+const suite = 'dogeos-signer-auth-v1-secp256k1-ml-dsa-65'
+const envExample = fs.readFileSync(path.join(scripts, '../.env.example'), 'utf8')
+const pin = name => envExample.match(new RegExp(`^${name}=(.*)$`, 'm'))[1]
+// Any well-formed pins: these tests run no signer binary unless Docker is enabled.
+const testPins = ['--release-version', '0.3.0', '--git-commit', 'a'.repeat(40), '--signing-policy-version', '1']
 const digest = value => createHash('sha256').update(value).digest('hex')
 function temporary(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'signer-keygen-test-'))
   t.after(() => fs.rmSync(root, {force: true, recursive: true}))
   return root
 }
-function run(root, network = 'testnet', name = 'partner-a', docker = false) {
-  return spawnSync(docker ? 'bash' : process.execPath, [path.join(scripts, docker ? 'init-keys.sh' : 'init-keys.mjs'),
-    '--name', name, '--network', network, '--out', root], {encoding: 'utf8'})
+// Stands in for the signer image: what `generate-transport-key` writes and
+// `--print-identity` prints, with a shape-only ML-DSA public key.
+const printed = new Map()
+function transportArgs(root, network) {
+  const args = []
+  if (!fs.existsSync(path.join(root, 'transport.key'))) {
+    const key = createECDH('secp256k1')
+    key.generateKeys()
+    const work = fs.mkdtempSync(path.join(root, '.work-'))
+    fs.writeFileSync(path.join(work, 'transport.key'), JSON.stringify({schema: 'dogeos/signer-transport-key/v1', suite,
+      secp256k1_secret: key.getPrivateKey('hex').padStart(64, '0'), mldsa65_seed: randomBytes(32).toString('hex')}) + '\n', {mode: 0o600})
+    args.push('--new-transport-key', path.join(work, 'transport.key'))
+    printed.set(root, {schema: 'dogeos/attestation-signer-descriptor/v2', publicKey: '02'.repeat(33), transportPubkey: key.getPublicKey('hex', 'compressed'),
+      transportMldsaPubkey: randomBytes(1952).toString('hex'), transportAuthSuite: suite})
+  }
+  return [...args, '--transport-identity', JSON.stringify({...printed.get(root), network})]
+}
+function run(root, network = 'testnet', name = 'partner-a', docker = false, extra = testPins) {
+  const common = ['--name', name, '--network', network, '--out', root]
+  return docker ? spawnSync('bash', [path.join(scripts, 'init-keys.sh'), ...common], {encoding: 'utf8'})
+    : spawnSync(process.execPath, [path.join(scripts, 'init-keys.mjs'), ...common, ...transportArgs(root, network), ...extra], {encoding: 'utf8'})
 }
 function snapshots(root) { return files.map(file => digest(fs.readFileSync(path.join(root, file)))) }
 function noSecretOutput(root, result) {
   const env = fs.readFileSync(path.join(root, files[0]), 'utf8')
   const wif = env.match(/^ATTESTATION_SIGNER_WIF=(.+)$/m)[1]
-  const secret = fs.readFileSync(path.join(root, files[1]), 'utf8').trim()
   assert.ok(!`${result.stdout}${result.stderr}`.includes(wif), 'WIF leaked to output')
-  assert.ok(!`${result.stdout}${result.stderr}`.includes(secret), 'Transport secret leaked to output')
+  for (const [, secret] of fs.readFileSync(path.join(root, files[1]), 'utf8').matchAll(/"([0-9a-f]{64})"/g)) {
+    assert.ok(!`${result.stdout}${result.stderr}`.includes(secret), 'Transport secret leaked to output')
+  }
 }
 
 for (const network of ['mainnet', 'testnet', 'regtest']) {
@@ -44,6 +68,10 @@ for (const network of ['mainnet', 'testnet', 'regtest']) {
       assert.ok(first.stdout.includes(identity[key]))
     }
     assert.notEqual(identity.attestationPubkey, identity.transportPubkey)
+    assert.match(identity.transportMldsaPubkey, /^[0-9a-f]{3904}$/)
+    assert.equal(identity.transportAuthSuite, suite)
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'identity.json'))), {schema: 'dogeos/attestation-signer-descriptor/v2', network,
+      publicKey: identity.attestationPubkey, transportPubkey: identity.transportPubkey, transportMldsaPubkey: identity.transportMldsaPubkey, transportAuthSuite: suite})
     for (const file of files) assert.equal(fs.statSync(path.join(root, file)).mode & 0o777, 0o600)
     const original = snapshots(root)
     const second = run(root, network)
@@ -111,16 +139,45 @@ test('valid-length secrets with invalid WIF checksum or zero scalar fail private
   assert.notEqual(result.status, 0)
   noSecretOutput(root, result)
   fs.writeFileSync(envFile, original)
-  fs.writeFileSync(path.join(root, files[1]), `${'0'.repeat(64)}\n`)
+  const keyFile = path.join(root, files[1])
+  const key = JSON.parse(fs.readFileSync(keyFile))
+  for (const broken of [{...key, secp256k1_secret: '0'.repeat(64)}, {...key, secp256k1_secret: '1'.repeat(64)}, {...key, mldsa65_seed: ''}, {...key, suite: 'other'}, {...key, schema: 'other'}]) {
+    fs.writeFileSync(keyFile, JSON.stringify(broken))
+    assert.notEqual(run(root).status, 0)
+  }
+  fs.writeFileSync(keyFile, `${'1'.repeat(64)}\n`) // the single-hex format of beta.10 and earlier
   assert.notEqual(run(root).status, 0)
 })
 
-test('symlinks and concurrent initializers are refused', t => {
+test('a transport identity that is not the hybrid v2 descriptor writes nothing', t => {
   const root = temporary(t)
-  fs.mkdirSync(path.join(root, '.key-init.lock'))
-  assert.notEqual(run(root).status, 0)
-  assert.ok(files.every(file => !fs.existsSync(path.join(root, file))))
-  fs.rmdirSync(path.join(root, '.key-init.lock'))
+  const args = transportArgs(root, 'testnet')
+  const good = JSON.parse(args.at(-1))
+  for (const change of [{schema: 'dogeos/attestation-signer-descriptor/v1'}, {network: 'mainnet'}, {transportAuthSuite: 'other'}, {transportMldsaPubkey: 'ab'},
+    {transportMldsaPubkey: undefined}, {transportPubkey: '02'.repeat(33)}]) {
+    const result = spawnSync(process.execPath, [path.join(scripts, 'init-keys.mjs'), '--name', 'partner-a', '--network', 'testnet', '--out', root,
+      ...args.slice(0, -1), JSON.stringify({...good, ...change}), ...testPins], {encoding: 'utf8'})
+    assert.notEqual(result.status, 0)
+    assert.ok(files.every(file => !fs.existsSync(path.join(root, file))))
+  }
+})
+
+test('the wrapper refuses a concurrent initializer and an image that is not pinned by digest', t => {
+  const image = `signer@sha256:${'0'.repeat(64)}`
+  for (const [lock, reference, message] of [[true, image, 'locked'], [false, 'signer:latest', 'immutable digest']]) {
+    const root = temporary(t)
+    if (lock) fs.mkdirSync(path.join(root, '.key-init.lock'))
+    const result = spawnSync('bash', [path.join(scripts, 'init-keys.sh'), '--name', 'partner-a', '--network', 'testnet', '--out', root,
+      '--signer-image', reference, ...testPins], {encoding: 'utf8'})
+    assert.notEqual(result.status, 0)
+    assert.ok(result.stderr.includes(message), result.stderr)
+    assert.equal(fs.existsSync(path.join(root, '.key-init.lock')), lock)
+    assert.ok(files.every(file => !fs.existsSync(path.join(root, file))))
+  }
+})
+
+test('symlinked key files are refused', t => {
+  const root = temporary(t)
   assert.equal(run(root).status, 0)
   const original = snapshots(root)
   fs.renameSync(path.join(root, files[1]), path.join(root, 'saved-key'))
@@ -136,7 +193,8 @@ test('wrapper rejects an already tracked private output before writing secrets',
   fs.mkdirSync(out)
   fs.writeFileSync(path.join(out, 'attestation-signer.env'), '# NONSECRET_TEST_PLACEHOLDER\n')
   assert.equal(spawnSync('git', ['-C', root, 'add', 'output/attestation-signer.env']).status, 0)
-  const result = run(out, 'testnet', 'partner-a', true)
+  const result = spawnSync('bash', [path.join(scripts, 'init-keys.sh'), '--name', 'partner-a', '--network', 'testnet', '--out', out,
+    '--signer-image', `signer@sha256:${'0'.repeat(64)}`, ...testPins], {encoding: 'utf8'})
   assert.notEqual(result.status, 0)
   assert.ok(!fs.existsSync(path.join(out, 'transport.key')))
   assert.ok(result.stderr.includes('Private output is already tracked'))
@@ -161,8 +219,8 @@ test('Docker initialization inside Git permits tracked public templates and igno
   assert.notEqual(spawnSync('git', ['-C', root, 'check-ignore', '-q', 'operator/']).status, 0)
 })
 
-test('Docker-generated keys match the real beta.10 signer on every network', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
-  const signer = 'dogeos69/attestation-signer@sha256:8bfe331e63758669c68c268464de1b994b20d7c71cacde33f03dedc0d1fd000e'
+test('Docker-generated keys match the pinned signer on every network', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
+  const signer = pin('SIGNER_IMAGE')
   for (const network of ['mainnet', 'testnet', 'regtest']) {
     const root = temporary(t)
     const generated = run(root, network, 'partner-a', true)
@@ -178,9 +236,8 @@ test('Docker-generated keys match the real beta.10 signer on every network', {sk
     // Runtime errors may include credentials; do not include raw stderr in assertions.
     assert.equal(result.status, 0, `Native signer identity export failed for ${network}`)
     const exported = JSON.parse(result.stdout)
-    assert.equal(exported.network, network)
+    assert.deepEqual(exported, JSON.parse(fs.readFileSync(path.join(root, 'identity.json'))))
     assert.equal(exported.publicKey, identity.attestationPubkey)
-    assert.equal(exported.transportPubkey, identity.transportPubkey)
     const before = snapshots(root)
     assert.equal(run(root, network, 'partner-a', true).status, 0)
     assert.deepEqual(snapshots(root), before)
@@ -190,8 +247,8 @@ test('Docker-generated keys match the real beta.10 signer on every network', {sk
 
 test('explicit reviewed pins are installed once and conflicting reruns preserve both keys', t => {
   const root = temporary(t)
-  const pins = ['--release-version', '0.3.0', '--git-commit', 'a'.repeat(40), '--signing-policy-version', '1']
-  const invoke = args => spawnSync(process.execPath, [path.join(scripts, 'init-keys.mjs'), '--name', 'partner-a', '--network', 'testnet', '--out', root, ...args], {encoding: 'utf8'})
+  const pins = testPins
+  const invoke = args => run(root, 'testnet', 'partner-a', false, args)
   assert.notEqual(invoke(pins.slice(0, 2)).status, 0)
   assert.ok(files.every(file => !fs.existsSync(path.join(root, file))))
   const first = invoke(pins)
@@ -209,10 +266,10 @@ test('explicit reviewed pins are installed once and conflicting reruns preserve 
 test('explicit pins pass through Docker initialization', {skip: process.env.SIGNER_KEYGEN_DOCKER_TEST !== '1'}, t => {
   const root = temporary(t)
   const generated = spawnSync('bash', [path.join(scripts, 'init-keys.sh'), '--name', 'partner-r3', '--network', 'testnet', '--out', root,
-    '--release-version', '0.3.0', '--git-commit', '9f5a109c04d3c0239f6b7b28346819f7c92573a0', '--signing-policy-version', '1'], {encoding: 'utf8'})
+    '--signer-image', pin('SIGNER_IMAGE'), ...testPins], {encoding: 'utf8'})
   assert.equal(generated.status, 0, generated.stderr)
   const env = fs.readFileSync(path.join(root, files[0]), 'utf8')
-  assert.ok(env.includes('ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT=9f5a109c04d3c0239f6b7b28346819f7c92573a0'))
+  assert.ok(env.includes(`ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT=${'a'.repeat(40)}`))
 })
 
 test('KMS identity validates key metadata, reuses transport and never writes a WIF', t => {
@@ -228,13 +285,13 @@ test('KMS identity validates key metadata, reuses transport and never writes a W
   assert.equal(fixture.status, 0)
   const info = path.join(root, 'kms.json')
   fs.writeFileSync(info, fixture.stdout)
-  const invoke = () => spawnSync(process.execPath, [path.join(scripts, 'init-keys.mjs'), '--name', 'kms-signer', '--network', 'testnet', '--out', root, '--kms-info', info, '--kms-region', 'us-east-1'], {encoding: 'utf8'})
+  const invoke = () => run(root, 'testnet', 'kms-signer', false, [...testPins, '--kms-info', info, '--kms-region', 'us-east-1'])
   assert.equal(invoke().status, 0)
   const env = fs.readFileSync(path.join(root, 'attestation-signer.env'), 'utf8')
   assert.ok(env.includes('ATTESTATION_SIGNER_BACKEND=aws_kms'))
   assert.ok(!env.includes('ATTESTATION_SIGNER_WIF='))
   const core = JSON.parse(fs.readFileSync(path.join(root, 'identity.json')))
-  assert.equal(core.schema, 'dogeos/attestation-signer-descriptor/v1')
+  assert.equal(core.schema, 'dogeos/attestation-signer-descriptor/v2')
   assert.match(core.publicKey, /^0[23][0-9a-f]{64}$/)
   assert.notEqual(core.publicKey, core.transportPubkey)
   const before = snapshots(root)
@@ -245,4 +302,28 @@ test('KMS identity validates key metadata, reuses transport and never writes a W
     assert.notEqual(invoke().status, 0)
     assert.deepEqual(snapshots(root), before)
   }
+})
+
+test('staging describes a new transport key for a beta.10 identity and changes nothing else', t => {
+  const root = temporary(t)
+  assert.equal(run(root).status, 0)
+  // Put the directory in its beta.10 form: single-hex key, v1 identity, no ML-DSA key.
+  const {name, network, attestationPubkey, transportPubkey} = JSON.parse(fs.readFileSync(path.join(root, files[2])))
+  fs.writeFileSync(path.join(root, files[1]), `${'1'.repeat(64)}\n`)
+  fs.writeFileSync(path.join(root, files[2]), JSON.stringify({name, network, attestationPubkey, transportPubkey}))
+  fs.writeFileSync(path.join(root, 'identity.json'), JSON.stringify({schema: 'dogeos/attestation-signer-descriptor/v1', network, publicKey: attestationPubkey, transportPubkey}))
+  const before = snapshots(root)
+  const other = temporary(t)
+  const candidate = transportArgs(other, 'testnet')
+  const stage = path.dirname(candidate[1])
+  const invoke = identity => spawnSync(process.execPath, [path.join(scripts, 'init-keys.mjs'), '--network', 'testnet', '--out', root, '--stage', stage, '--transport-identity', identity], {encoding: 'utf8'})
+  assert.notEqual(invoke(JSON.stringify({...JSON.parse(candidate.at(-1)), transportPubkey})).status, 0) // not a new key
+  const result = invoke(candidate.at(-1))
+  assert.equal(result.status, 0, result.stderr)
+  const staged = JSON.parse(fs.readFileSync(path.join(stage, 'identity.json')))
+  assert.equal(staged.schema, 'dogeos/attestation-signer-descriptor/v2')
+  assert.equal(staged.publicKey, attestationPubkey)
+  assert.notEqual(staged.transportPubkey, transportPubkey)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stage, files[2]))).name, name)
+  assert.deepEqual(snapshots(root), before)
 })

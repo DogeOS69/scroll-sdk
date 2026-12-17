@@ -12,9 +12,11 @@ from the registry on 2026-12-04.
 | withdrawal-processor, l1-interface, tso-service, proof-coordinator, eager-materializer, eth-da-submitter, cubesigner-signer, fee-oracle, dogeos-bridge-history | `values/<service>-production.yaml` and, where the spec models them, `images.services` |
 | capacity-manager | `image.digest` in `values/capacity-manager-production.yaml` and `capacity-manager-spec.example.yaml` |
 | bridge-genesis-tools | `preparation.bridge.image` in the spec examples |
-| attestation-signer | `partner-kit/attestation-signer/.env.example` |
+| attestation-signer | `partner-kit/attestation-signer/.env.example` of an SDK revision from before the hybrid transport key |
 
-The partner kit's allowed binary identity is release version `0.3.0`, Git
+The current partner kit needs a later Core release, with the hybrid transport key
+of Core #2018. For beta.10, use the partner kit of an earlier SDK revision, such
+as commit `a812595`; its allowed binary identity is release version `0.3.0`, Git
 commit `9f5a109c04d3c0239f6b7b28346819f7c92573a0`, signing policy version `1`.
 Dogecoin mainnet signers use `dogeos69/attestation-signer-mainnet` (Core #1891):
 the same commit and pins, built without `testnet-observe`, published with

@@ -7,8 +7,9 @@
 #                             or the CLI-assisted signer init workflow
 #   attestation-signer.toml — partner-owned V2 RPC trust domains and rotation
 #                             allowlists; generated once by signer init
-#   transport.key           — SECRET 32-byte hex transport key (mode 0600),
-#                             created once by scripts/init-keys.sh or Phase A;
+#   transport.key           — SECRET hybrid transport key file (mode 0600),
+#                             created once by scripts/init-keys.sh or by
+#                             `attestation_signer generate-transport-key`;
 #                             signs every request this signer sends to the TSO
 #   signer-policy.env       — post-genesis policy bundle from the bridge
 #                             operator (mode, context, artifact origin, verifier)
@@ -17,7 +18,7 @@ services:
   attestation-signer:
     # SIGNER_IMAGE accepts an approved immutable repo@sha256 reference. Dogecoin
     # mainnet signers set it to a dogeos69/attestation-signer-mainnet digest.
-    image: ${SIGNER_IMAGE:-dogeos69/attestation-signer:${ATTESTATION_SIGNER_IMAGE_TAG:-v0.3.0-beta.10}}
+    image: ${SIGNER_IMAGE:-dogeos69/attestation-signer:${ATTESTATION_SIGNER_IMAGE_TAG:-REPLACE_WITH_RELEASE_TAG}}
     command: ["-c", "/etc/dogeos-partner/attestation-signer.toml"]
     restart: unless-stopped
     env_file:

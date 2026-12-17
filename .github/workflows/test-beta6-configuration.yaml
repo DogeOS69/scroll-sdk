@@ -52,7 +52,7 @@ jobs:
       - run: helm dependency build charts/dogeos-bridge-history
       - run: python3 -m unittest discover -s .github/tests -p 'test_beta6_compatibility.py' -v
       - run: python3 -m unittest discover -s .github/tests -p 'test_bridge_history.py' -v
-      - name: Verify standalone key generation against the selected beta.10 signer
+      - name: Verify standalone key generation against the pinned signer
         run: node --test .github/tests/test_signer_keygen.mjs
         env:
           SIGNER_KEYGEN_DOCKER_TEST: '1'
