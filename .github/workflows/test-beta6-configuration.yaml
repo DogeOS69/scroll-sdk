@@ -5,22 +5,26 @@ on:
       - charts/tso-service/**
       - charts/withdrawal-processor/**
       - charts/proof-coordinator/**
+      - charts/dogeos-bridge-history/**
       - examples/values/**
       - examples/withdrawal-processor/**
       - partner-kit/attestation-signer/**
       - .github/tests/test_signer_keygen.mjs
       - .github/tests/test_beta6_compatibility.py
+      - .github/tests/test_bridge_history.py
       - .github/workflows/test-beta6-configuration.yaml
   push:
     paths:
       - charts/tso-service/**
       - charts/withdrawal-processor/**
       - charts/proof-coordinator/**
+      - charts/dogeos-bridge-history/**
       - examples/values/**
       - examples/withdrawal-processor/**
       - partner-kit/attestation-signer/**
       - .github/tests/test_signer_keygen.mjs
       - .github/tests/test_beta6_compatibility.py
+      - .github/tests/test_bridge_history.py
       - .github/workflows/test-beta6-configuration.yaml
 permissions:
   contents: read
@@ -45,7 +49,9 @@ jobs:
       - run: helm dependency build charts/tso-service
       - run: helm dependency build charts/withdrawal-processor
       - run: helm dependency build charts/proof-coordinator
+      - run: helm dependency build charts/dogeos-bridge-history
       - run: python3 -m unittest discover -s .github/tests -p 'test_beta6_compatibility.py' -v
+      - run: python3 -m unittest discover -s .github/tests -p 'test_bridge_history.py' -v
       - name: Verify standalone key generation against the selected beta.10 signer
         run: node --test .github/tests/test_signer_keygen.mjs
         env:

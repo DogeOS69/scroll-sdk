@@ -72,7 +72,10 @@ config:
   api_listen_address: "0.0.0.0:8080"                       # predefined
   protocol_context_json: "/app/protocol_context.json"      # predefined, see persistence.protocol-context
   genesis_json_path: "/app/genesis/genesis.json"           # predefined, see persistence.genesis
-  opening_kind: "fresh_genesis"                            # fresh_genesis, or upgrade_genesis for a reopening (see README)
+  # <TODO> Required; the chart refuses to render without it. fresh_genesis for a
+  # fresh opening, upgrade_genesis for a reopening that carries state (see the
+  # chart README). scrollsdk fills in fresh_genesis when it is unset.
+  # opening_kind: "fresh_genesis"
   shutdown_timeout_ms: 90000                               # below termination.gracePeriodSeconds
   dogecoin_indexer:
     start_height: 0                                        # <TODO> the DogeOS scan start on Dogecoin

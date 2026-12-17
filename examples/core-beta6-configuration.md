@@ -33,7 +33,10 @@ An external attestation signer uses `delivery = "pull"`, its attestation key
 and both transport keys, and no URI. Preserve its attestation key; create and persist its separate
 transport key, export its `--print-identity` descriptor, and register the
 descriptor before enabling pull delivery. Use the
-[partner runbook](../partner-kit/attestation-signer/README.md).
+[partner runbook](../partner-kit/attestation-signer/README.md). Only a partner kit
+with `./signer.sh stage-transport` exports `transportMldsaPubkey`; a descriptor
+from an older kit (`dogeos/attestation-signer-descriptor/v1`) has no such key, so
+partners must update their kit first.
 
 Partners do not provide a signer endpoint or open an inbound signing port.
 The reference Compose deployment binds both local preflight (`4040`) and

@@ -39,6 +39,9 @@ environment (DOGEOS_BRIDGE_HISTORY_*), not from this file.
 {{- end -}}
 
 {{- define "dogeos-bridge-history.configToml" -}}
+{{- if not (has .Values.config.opening_kind (list "fresh_genesis" "upgrade_genesis")) }}
+{{- fail "config.opening_kind is required: fresh_genesis for a fresh opening, or upgrade_genesis for a reopening that carries state (see the chart README)" }}
+{{- end }}
 {{- range $key, $value := .Values.config }}
 {{- if not (kindIs "map" $value) }}
 {{ $key }} = {{ include "dogeos-bridge-history.tomlValue" (list $key $value) }}
