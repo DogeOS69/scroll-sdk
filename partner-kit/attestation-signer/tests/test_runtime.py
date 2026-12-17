@@ -185,6 +185,24 @@ class RuntimeTests(unittest.TestCase):
         (self.root / 'identity.json').write_bytes(self.original['identity.json'])
         self.assert_rejected('Moving to the hybrid transport key')
 
+    def test_a_v1_identity_can_be_inspected_but_not_started(self):
+        self.install()
+        (self.root / 'identity.json').write_text(json.dumps({**self.identity, 'schema': runtime.LEGACY_DESCRIPTOR_SCHEMA}))
+        runtime.verify_active(self.root)
+        with self.assertRaisesRegex(ValueError, 'Moving to the hybrid transport key'):
+            runtime.prestart(self.root, {}, str(self.root))
+
+    def test_check_serves_a_signer_from_before_the_hybrid_transport_key(self):
+        v1 = {'schema': runtime.LEGACY_DESCRIPTOR_SCHEMA, 'network': 'testnet', 'publicKey': 'test-public-key', 'transportPubkey': 'old-key'}
+        report = {'contract': 'attestation_evidence_v2', 'network': 'testnet', 'public_key': 'test-public-key', 'policy_mode': 'enforce',
+                  'v2_capabilities': [{'capability': name, 'production_serving': True} for name in ['advance_l1', 'advance_l2']]}
+        # That release reports no transport_auth, so the result must not claim a match.
+        checked = runtime.check_report(v1, report, {'tso': {'state': 'connected'}})
+        self.assertEqual(checked['transportKeysMatch'], 'not_reported_before_hybrid_transport')
+        self.assertEqual(checked['tsoState'], 'connected')
+        with self.assertRaisesRegex(ValueError, 'transport keys differ'):
+            runtime.check_report(v1, report, self.health)
+
     def test_missing_verifier_is_rejected(self):
         (self.bundle / 'advance-l2-agg-verifying-key.bin').unlink()
         self.digest = self.manifest()

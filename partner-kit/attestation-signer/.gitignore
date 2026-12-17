@@ -16,6 +16,7 @@ active-bundle
 .active-bundle.next
 .key-init.lock/
 transport-next/
+previous-kit/
 transport-next.done/
 .init.lock/
 received*/

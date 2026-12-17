@@ -71,12 +71,13 @@ def prepare(root, name):
 
 
 DESCRIPTOR_SCHEMA = 'dogeos/attestation-signer-descriptor/v2'
+LEGACY_DESCRIPTOR_SCHEMA = 'dogeos/attestation-signer-descriptor/v1'
 TRANSPORT_FIELDS = ['transportPubkey', 'transportMldsaPubkey', 'transportAuthSuite']
 
 
 def core_identity(path):
     identity = json.loads(regular(path))
-    require(identity['schema'] != 'dogeos/attestation-signer-descriptor/v1',
+    require(identity['schema'] != LEGACY_DESCRIPTOR_SCHEMA,
             'identity.json is a v1 descriptor without an ML-DSA-65 transport key (README: Moving to the hybrid transport key)')
     require(identity['schema'] == DESCRIPTOR_SCHEMA, 'Use core --print-identity JSON')
     return identity
@@ -149,7 +150,9 @@ def verify_kit(folder, expected, identity_file):
     require(kit['schema'] == 'dogeos/deployment-kit/v1', 'Unsupported deployment kit schema')
     require(kit['policy_mode'] == 'enforce', 'Expected enforce mode')
     require(isinstance(kit['kit_version'], str) and re.fullmatch(r'k-[0-9a-f]{12}', kit['kit_version']), 'Invalid kit version')
-    identity = core_identity(identity_file)
+    identity = json.loads(regular(identity_file))
+    # check and inspect still serve a signer with a v1 identity; import and start refuse it first.
+    require(identity['schema'] in (DESCRIPTOR_SCHEMA, LEGACY_DESCRIPTOR_SCHEMA), 'Use core --print-identity JSON')
     require(identity['network'] == kit['network'], 'Kit is for another network than this signer')
     require(re.fullmatch(r'0x[0-9a-f]{64}', kit['protocol_instance_id']), 'Invalid protocol instance id')
     context, verifier = kit['protocol_context'], kit['advance_l2_verifier']
@@ -174,6 +177,7 @@ def verify_kit(folder, expected, identity_file):
 
 def install(root, folder, expected):
     require(re.fullmatch(r'[0-9a-f]{64}', expected), 'Use the authenticated manifest SHA-256')
+    core_identity(root / 'identity.json')
     # Snapshot once; verify and install exactly those bytes, not a subsequently changed input.
     bundles = root / 'bundles'
     require(not bundles.is_symlink(), 'Bundles directory must not be a symlink')
@@ -304,6 +308,7 @@ def check_release_pins(root, environment):
 
 
 def prestart(root, compose, host_root):
+    core_identity(root / 'identity.json')
     kit_env = env_values(regular(verify_active(root) / 'deployment-kit.env'))
     service = compose['services']['attestation-signer']
     check_service(service, host_root)
@@ -325,12 +330,15 @@ def check_report(identity, report, health):
     require(report.get('network') in (identity['network'], expected_network), 'Running network mismatch')
     require(report.get('policy_mode') == 'enforce', 'Signer is not enforcing policy')
     transport = health.get('transport_auth') or {}
-    require([transport.get('transport_pubkey'), transport.get('transport_mldsa_pubkey'), transport.get('suite')] == [identity[field] for field in TRANSPORT_FIELDS],
+    running = [transport.get('transport_pubkey'), transport.get('transport_mldsa_pubkey'), transport.get('suite')]
+    # A signer from before the hybrid transport key reports no transport keys to compare.
+    legacy = identity['schema'] == LEGACY_DESCRIPTOR_SCHEMA
+    require(running == ([None] * 3 if legacy else [identity[field] for field in TRANSPORT_FIELDS]),
             'Running transport keys differ from identity.json; run ./signer.sh start')
     for capability in ['advance_l1', 'advance_l2']:
         rows = [row for row in report.get('v2_capabilities', []) if row.get('capability') == capability]
         require(len(rows) == 1 and rows[0].get('production_serving') is True, f'{capability} is not serving; inspect local /policy')
-    return {'identityMatches': True, 'transportKeysMatch': True, 'advanceL1': True, 'advanceL2': True,
+    return {'identityMatches': True, 'transportKeysMatch': 'not_reported_before_hybrid_transport' if legacy else True, 'advanceL1': True, 'advanceL2': True,
             'tsoState': (health.get('tso') or {}).get('state'),
             'tsoAuthenticatedPolling': 'bridge_operator_confirmation_required',
             'note': 'Future rotation allowlists are not required. tsoState connected means the TSO accepted an authenticated poll; it is not proof of real signing.'}

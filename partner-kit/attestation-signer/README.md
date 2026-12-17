@@ -411,11 +411,14 @@ a single-hex `transport.key` that the new image refuses, and its v1
 There is no mixed-version period: the bridge operator upgrades the TSO, the
 withdrawal processor and every signer in one maintenance window.
 
-**Before the window**, while the old signer keeps running, copy the new kit's
-scripts and `docker-compose.yml` over this directory, then stage the key with
-the new image that the release owner gives you:
+**Before the window**, while the old signer keeps running, keep the old kit
+files for a rollback, copy the new kit's scripts and `docker-compose.yml` over
+this directory, then stage the key with the new image that the release owner
+gives you:
 
 ```bash
+mkdir previous-kit   # if it exists, the old files are already saved: do not copy again
+cp -a signer.sh docker-compose.yml scripts README.md .env attestation-signer.env previous-kit/
 cp -a /path/to/new-kit/{signer.sh,docker-compose.yml,scripts,README.md} .
 ./signer.sh stage-transport --image 'dogeos69/attestation-signer@sha256:<NEW_DIGEST>'
 ```
@@ -423,7 +426,10 @@ cp -a /path/to/new-kit/{signer.sh,docker-compose.yml,scripts,README.md} .
 This writes only `transport-next/`. Send `transport-next/identity.json` to
 Governance or the bridge operator as in step 3. Do not run `start` with the new
 scripts until the window: if the old container must be restarted before then,
-use `docker compose restart attestation-signer`.
+use `docker compose restart attestation-signer`. `check` and `inspect` keep
+working for the old signer; `check` then reports `transportKeysMatch` as
+`not_reported_before_hybrid_transport`, because the old release does not report
+its transport key.
 
 **In the window**, when the bridge operator tells you to stop:
 
@@ -446,9 +452,26 @@ registered your new keys:
 ```
 
 **Rollback** is for the whole deployment, on the bridge operator's decision.
-Stop the signer and restore the stopped backup: the old image needs its old
-`transport.key`, pins and scripts. Keep the current `data/`; do not restore an
-older database over completed work without agreeing it with the bridge operator.
+The old image needs its old `transport.key`, pins and scripts. Stop the signer,
+then restore the old kit files and, if you ran `activate-transport`, the three
+files it kept (use the `<time>` it printed):
+
+```bash
+./signer.sh stop
+rm -r scripts
+cp -a previous-kit/. .
+for f in transport.key identity.json public-identity.json; do
+  cp -a "$f" "$f.before-rotation-rollback"
+  cp -a "$f.before-rotation-<time>" "$f"
+done
+./signer.sh start
+```
+
+The new transport key stays in `transport.key.before-rotation-rollback`. Keep the
+current `data/`; do not restore an older database over completed work without
+agreeing it with the bridge operator. The stopped backup is taken after the new
+scripts were copied, so on its own it does not restore the old kit. Remove
+`previous-kit/` when the deployment no longer needs a rollback.
 
 Use the same two commands, without `--image`, to replace the transport keys
 later. The TSO keeps the registered keys until it restarts, so agree the time
