@@ -23,5 +23,5 @@ groups:
       service: withdrawal-processor
     annotations:
       summary: Bridge coins are left on a key no WF transaction can spend.
-      description: '{{ $value | printf "%.0f" }} coins remain on retired bridge scripts. They fall to the recovery quorum after the old timelock. List the counted rows and triage them per the runbook.'
+      description: '{{ $value | printf "%.0f" }} coins remain on retired bridge scripts. None is recovered on its own; they wait for a full recovery sweep. List the counted rows and triage them per the runbook.'
       runbook_url: __ROTATION_RUNBOOK__

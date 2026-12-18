@@ -433,17 +433,17 @@ recoveryRunwayAlerts:
   observationStaleEnabled: true
   warningBlocks: 129600
   criticalBlocks: 86400
-  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/9f5a109c04d3c0239f6b7b28346819f7c92573a0/docs/runbooks/recovery-runway-monitor.md
+  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/be8c1257c7bb105279638c4465fbb132d0fb442e/docs/runbooks/recovery-runway-monitor.md
 
 # Deprecating-key drain rules (dogeos-core rotation runbook). drainMarginBlocks: warn
 # when old-key coins remain and the deposit scan is fewer than this many Dogecoin
 # blocks from the deposit cutoff height (120 is about two hours). retiredBaseline:
 # retired-key coins tolerated before the critical fires; raise it only to the
-# triaged count of reconciled refund rows, as the runbook describes.
+# count of stranded rows recorded in the triage record, as the runbook describes.
 deprecatingKeyDrainAlerts:
   drainMarginBlocks: 120
   retiredBaseline: 0
-  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/3410fc8715d99f7350ff818c6f26a59f065a2491/docs/runbooks/rotation-and-recovery-operations.md#deprecating-key-drain-monitor
+  runbookUrl: https://github.com/DogeOS69/dogeos-core/blob/be8c1257c7bb105279638c4465fbb132d0fb442e/docs/runbooks/rotation-and-recovery-operations.md#deprecating-key-drain-monitor
 
 # Withdrawal bound rules; see "Withdrawal bound" in the README.
 # maxWithdrawalsPerDaTx: the eth-da-submitter [batch].max_withdrawals_per_da_tx; keep

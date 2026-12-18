@@ -1,5 +1,5 @@
 ---
-# Production profile for the Ethereum-DA fee oracle (fee-oracle v0.3.0-beta.10).
+# Production profile for the Ethereum-DA fee oracle (fee-oracle v0.3.0-beta.11).
 # Kept in step with examples/values/fee-oracle-production.yaml, which scrollsdk
 # fills for a deployment; replace the <TODO> values when using it directly.
 global:
@@ -9,7 +9,7 @@ global:
 image:
   repository: dogeos69/fee-oracle
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6
+  tag: v0.3.0-beta.11@sha256:608d5857f2a3b01566eff8af756723fa55d6e42831e862052fca549232304bb6
 
 service:
   main:

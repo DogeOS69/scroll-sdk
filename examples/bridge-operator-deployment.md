@@ -17,7 +17,7 @@ there as `deployment-spec.yaml` and `deployment.env`. Keep permissions private.
 | --- | --- |
 | spec: infrastructure | Existing ALB/listener/target-group references, matching EKS kubeContext and pinned SDK chart revision (see deployment-spec.md); instance name, AWS account/region, existing EKS cluster, namespace, two distinct blob/proof bucket names, create/reuse choices |
 | spec: network and endpoints | Dogecoin network, reachable external RPC and matching internal Kubernetes route, L2 chain ID, base domain/DNS, reviewed compatible Reth images; review the selected spec’s public Ethereum RPC defaults for actual blob-broadcast support |
-| spec: identities and custody | existing KMS keys and workload roles, CubeSigner role/key reference, three paired attestation/transport public identities from Governance, three recovery public keys |
+| spec: identities and custody | existing KMS keys and workload roles, CubeSigner role/key reference, three paired attestation/transport public identities from Governance, three recovery slot hashes from the holders' hash cards (never their public keys) |
 | spec: bridge and contracts | Future block-height timelock, thresholds, fees, unique deployment salt, dedicated L2 bridge-fee recipient (`L2_BRIDGE_FEE_RECIPIENT_ADDRESS` in `deployment.env`), and independent Dogecoin fee-vault recipient address |
 | deployment.env | Owner public address, external/internal Dogecoin RPC credentials, authenticated Ethereum provider URLs when using env references, local fee-wallet WIF, Vast.ai API key; database password only when referenced, optional Slack webhook |
 | Existing tools/accounts | AWS profile, kube context, Docker, CLI/SDK, authenticated CubeSigner CLI, GitHub release access; EKS, ingress/DNS/certificate and External Secrets Operator infrastructure |
@@ -363,7 +363,10 @@ controller/cluster before confirming all rented resources are gone.
 the current deployment directory (`.`); `--deployment-dir` is only an override.
 
 Partner operators follow [the signer guide](../partner-kit/attestation-signer/README.md)
-and import the published deployment kit. After rollout, run
+and import the published deployment kit. Use the signer kit from the same SDK
+revision as the service images: both select Core `v0.3.0-beta.11` (see the
+[image selection](core-beta11-images.md)), and an older kit cannot produce the
+ML-DSA-65 transport key these services require. After rollout, run
 `scrollsdk setup deployment-preflight --proof-live --kube-context <context> --namespace <namespace>`.
 It requires the published kit and a fresh authenticated TSO poll from every
 registered attestation signer; the deployment is not accepted until it passes.

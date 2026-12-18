@@ -9,10 +9,9 @@ controller:
 image:
   repository: dogeos69/rollup-node
   pullPolicy: IfNotPresent
-  # TsukiV2 (codec v12) image that Core v0.3.0-beta.10 pins for its e2e
-  # harness. Core qualifies it as a harness process/mock image only; real
-  # proving needs a separately qualified rollup-node image.
-  tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961
+  # dogeos-rollup-node v0.3.0-beta.11 (TsukiV2, codec v12), the release
+  # Core v0.3.0-beta.11 is rolled out with; see examples/core-beta11-images.md.
+  tag: v0.3.0-beta.11@sha256:3093903e7ccf400e69083e7c3e162864b703cc00ba79d1dd790fab4f176563d1
 
 waitForL1:
   image: curlimages/curl:8.23.0

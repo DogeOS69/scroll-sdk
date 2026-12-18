@@ -4,8 +4,8 @@ fullnameOverride: capacity-manager
 prepared: false
 image:
   repository: dogeos69/capacity-manager
-  # dogeos69/capacity-manager:v0.3.0-beta.10 (Core 9f5a109c)
-  digest: sha256:383979e4e1e34395bc01185191130d97d7cb43cf8a6fea204747ebd2ed2e5e0c
+  # dogeos69/capacity-manager:v0.3.0-beta.11 (Core be8c1257)
+  digest: sha256:073f3e13a5ccc5f2388340748c91c56655af47f6be79d64db4fc331ec7011152
 wpAuth:
   existingSecret: proof-coordinator-secrets
   key: proof-work-token
