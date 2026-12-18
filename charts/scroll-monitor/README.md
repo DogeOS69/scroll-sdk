@@ -1041,6 +1041,21 @@ Core's `docs/runbooks/recovery-runway-monitor.md` documents metrics, limits and
 response. These rules inherit existing service-alert enable/pause and routing;
 this change configures no receiver or destination.
 
+Stranded coins can hold the runway alerts. Since Core `v0.3.0-beta.11`, coins
+recorded on a retired script that no WF transaction can spend (payments past
+the script's deposit cutoff that would be valid deposits, extra bridge outputs
+of a deposit, WF-marked bridge funding) are never drained on their own: they
+wait for a full recovery sweep, and their script stays counted. As its CLTV
+approaches, `RecoveryRunwayWarning` and then `RecoveryRunwayCritical` fire and
+cannot resolve on their own. Triage the coins as for `RetiredKeyCoinsStranded`
+below, confirm that only retired scripts with recorded stranded rows are within
+`warningBlocks` of their CLTV, then silence the two alerts in Alertmanager with
+a comment naming the script and the triage record. The metrics carry no
+per-script labels, so the silence hides every other script too: keep it short,
+as the runbook's "Runway held by stranded coins" describes. If the current
+script, or a deprecating one the WP can still spend, is within `warningBlocks`,
+the alert is real: do not silence it.
+
 ### Deprecating-key drain
 
 After a key rotation, AdvanceL1 transactions must consume the old key's deposits
@@ -1052,12 +1067,14 @@ drain monitor") watch that drain:
   and the deposit scan is fewer than `drainMarginBlocks` Dogecoin blocks from the
   deposit cutoff height (including the last stretch in the cutoff block itself).
 - `RetiredKeyCoinsStranded` (critical, 2m): more than `retiredBaseline` coins sit on
-  scripts no WF transaction can spend. It keeps firing after the old key retires
-  until those coins are spent.
+  scripts no WF transaction can spend. None is recovered on its own: since Core
+  `v0.3.0-beta.11` they wait for a full recovery sweep of the lane, and no
+  recovery spend is made just to return them. It keeps firing after the old key
+  retires until the stranded rows are recorded and baselined.
 
 `deprecatingKeyDrainAlerts` sets `drainMarginBlocks` (default 120, about two
 hours), `retiredBaseline` (default 0; raise it only to the triaged count of
-reconciled refund rows, as the runbook describes) and `runbookUrl`. The chart
+stranded rows recorded in the triage record, as the runbook describes) and `runbookUrl`. The chart
 refuses to render with the former `drainMargin` key (WF transactions per coin):
 remove it and set `drainMarginBlocks` instead. Both rules fire only while the WP's
 `deprecating_key` observation is under 15 minutes old; a failed or stale read is
