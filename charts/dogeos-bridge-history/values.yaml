@@ -109,10 +109,14 @@ config:
   api_listen_address: "0.0.0.0:8080"
   protocol_context_json: "/app/protocol_context.json"
   genesis_json_path: "/app/genesis/genesis.json"
+  # Required since dogeos-core #2055, with no default here or in the service:
+  # fresh_genesis for a fresh opening, upgrade_genesis for a reopening that
+  # carries state (then also set upgrade_genesis_snapshot_bundle_json).
+  # opening_kind: "fresh_genesis"
   # Keep it below termination.gracePeriodSeconds.
   shutdown_timeout_ms: 90000
   dogecoin_indexer:
-    # The DogeOS genesis boundary on Dogecoin.
+    # The DogeOS scan start on Dogecoin; set it explicitly for a reopening too.
     start_height: 0
     confirmations: 1
     poll_interval_ms: 10000

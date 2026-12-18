@@ -72,7 +72,9 @@ ingress:
     # config, security-group source rules and idle timeout. TLS from ACM;
     # optional WAF web ACL with a per-IP rate rule (oversize handling =
     # continue, see the chart README). ALB has no request-body limit of its
-    # own; the TSO's application request-body limit applies.
+    # own; the TSO's application request-body limit applies. Signed requests
+    # carry about 7 KB of transport-signature headers (dogeos-core #2018); any
+    # WAF rule that inspects headers needs oversize handling = continue too.
     enabled: true
     primary: true
     annotations:

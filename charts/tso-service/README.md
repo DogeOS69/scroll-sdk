@@ -41,6 +41,29 @@ per-IP rate-based rule and set body oversize handling to **continue**: WAF
 inspects only the first 8 KiB of a body, and signature callbacks are megabytes,
 so a match or block action on oversize bodies would reject legitimate signers.
 
+### Signed request headers
+
+Since dogeos-core #2018 every `/signer/*` request carries both a secp256k1 and
+an ML-DSA-65 transport signature. The two signature headers alone are 6,746
+characters, and `x-dogeos-mldsa-sig` is a single 6,618-character header. Core
+asks the edge to accept at least 16 KiB of request headers, with a
+single-header limit above 6,618 characters, over every protocol the edge
+serves (see the Core
+[signer transport runbook](https://github.com/DogeOS69/dogeos-core/blob/v0.3.0-develop/docs/runbooks/signer-transport-auth.md#suite-and-wire-format)).
+
+- ALB: fixed quotas of 16 K for a single header and 64 K for the whole request
+  header, which fit.
+- WAF: it inspects only the first 8 KiB of headers, which a signed request can
+  exceed. Any rule that inspects headers needs oversize handling
+  **continue**, the same as the body rule above.
+- nginx: the default `large_client_header_buffers 4 8k` fits one 6,618-byte
+  header. Do not lower it, and raise it if a controller ConfigMap already has.
+
+After a cutover, run the runbook's unauthenticated `/signer/poll` probes with
+`--http1.1` and, where the edge serves it, `--http2`, and expect 401 from the
+TSO. Then confirm an authenticated poll from a real signer succeeds through
+the same edge.
+
 ## Values
 
 | Key | Type | Default | Description |

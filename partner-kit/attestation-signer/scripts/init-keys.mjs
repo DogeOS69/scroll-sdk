@@ -1,5 +1,7 @@
 // Run through init-keys.sh. No npm packages; secp256k1 is implemented by the
-// container's OpenSSL-backed node:crypto, not by this script.
+// container's OpenSSL-backed node:crypto, not by this script. The transport key
+// and its public identity come from the signer image (transport-identity.sh):
+// only the signer implements ML-DSA-65.
 import {createECDH, createHash, createPublicKey, ECDH, timingSafeEqual} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -8,6 +10,8 @@ import {parseArgs} from 'node:util'
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 const versions = {mainnet: 0x9e, testnet: 0xf1, regtest: 0xef}
 const files = ['attestation-signer.env', 'transport.key', 'public-identity.json']
+const descriptorSchema = 'dogeos/attestation-signer-descriptor/v2'
+const transportSuite = 'dogeos-signer-auth-v1-secp256k1-ml-dsa-65'
 const sha256 = value => createHash('sha256').update(value).digest()
 const checksum = value => sha256(sha256(value)).subarray(0, 4)
 const requireValid = condition => { if (!condition) throw new Error('Invalid identity material') }
@@ -61,7 +65,23 @@ function readRegularFile(filename, secret = false) {
   } finally { fs.closeSync(fd) }
 }
 
-function readIdentity(out, name, network, pins, kms) {
+/** The public transport fields of the signer's --print-identity line. */
+function parseTransport(raw, network) {
+  const line = JSON.parse(raw)
+  requireValid(line.schema === descriptorSchema && line.network === network && line.transportAuthSuite === transportSuite)
+  requireValid(/^0[23][0-9a-f]{64}$/.test(line.transportPubkey) && /^[0-9a-f]{3904}$/.test(line.transportMldsaPubkey))
+  return {transportPubkey: line.transportPubkey, transportMldsaPubkey: line.transportMldsaPubkey, transportAuthSuite: transportSuite}
+}
+
+/** The signer reported `transport` for this key file; confirm the part Node can derive. */
+function checkTransportKey(filename, transport) {
+  const key = JSON.parse(readRegularFile(filename, true))
+  requireValid(key.schema === 'dogeos/signer-transport-key/v1' && key.suite === transportSuite)
+  requireValid(/^[0-9a-f]{64}$/.test(key.secp256k1_secret) && /^[0-9a-f]{64}$/.test(key.mldsa65_seed))
+  requireValid(publicKey(Buffer.from(key.secp256k1_secret, 'hex')) === transport.transportPubkey)
+}
+
+function readEnv(out) {
   const env = new Map()
   for (const line of readRegularFile(path.join(out, files[0]), true).split('\n')) {
     if (!line.trim() || line.trimStart().startsWith('#')) continue
@@ -69,13 +89,23 @@ function readIdentity(out, name, network, pins, kms) {
     requireValid(match && !env.has(match[1]))
     env.set(match[1], match[2])
   }
-  if (pins) for (const [field, value] of Object.entries(pins)) requireValid(env.get(field) === value)
+  return env
+}
+
+/** Core's public descriptor format, suitable for Governance file upload where supported. */
+const coreDescriptor = ({network, attestationPubkey, ...transport}) =>
+  ({schema: descriptorSchema, network, publicKey: attestationPubkey, transportPubkey: transport.transportPubkey,
+    transportMldsaPubkey: transport.transportMldsaPubkey, transportAuthSuite: transport.transportAuthSuite})
+const json = value => `${JSON.stringify(value, null, 2)}\n`
+
+function readIdentity(out, name, network, pins, kms, transport) {
+  const env = readEnv(out)
+  for (const [field, value] of Object.entries(pins)) requireValid(env.get(field) === value)
   requireValid(env.get('ATTESTATION_SIGNER_BACKEND') === (kms ? 'aws_kms' : 'local'))
   requireValid(env.get('ATTESTATION_SIGNER_NETWORK') === network)
   requireValid(env.get('ATTESTATION_SIGNER_TSO_DELIVERY') === 'pull')
   requireValid(env.get('ATTESTATION_SIGNER_TSO_TRANSPORT_KEY_FILE') === '/etc/dogeos-partner/transport.key')
-  const transport = readRegularFile(path.join(out, files[1]), true)
-  requireValid(/^[0-9a-f]{64}\n$/.test(transport))
+  checkTransportKey(path.join(out, files[1]), transport)
   const attestationPubkey = kms ? kms.publicKey : publicKey(decodeWif(env.get('ATTESTATION_SIGNER_WIF'), network))
   if (kms) {
     requireValid(!env.has('ATTESTATION_SIGNER_WIF'))
@@ -83,13 +113,11 @@ function readIdentity(out, name, network, pins, kms) {
     requireValid(env.get('ATTESTATION_SIGNER_KMS_REGION') === kms.region)
     requireValid(env.get('ATTESTATION_SIGNER_KMS_EXPECTED_SIGNER_ID') === kms.publicKey)
   }
-  const transportPubkey = publicKey(Buffer.from(transport.trim(), 'hex'))
-  requireValid(attestationPubkey !== transportPubkey)
-  const identity = JSON.parse(readRegularFile(path.join(out, files[2])))
-  requireValid(identity.name === name && identity.network === network
-    && identity.attestationPubkey === attestationPubkey && identity.transportPubkey === transportPubkey)
+  requireValid(attestationPubkey !== transport.transportPubkey)
   // Return only the defined public fields, never arbitrary file contents.
-  return {name, network, attestationPubkey, transportPubkey}
+  const identity = {name, network, attestationPubkey, ...transport}
+  requireValid(JSON.stringify(JSON.parse(readRegularFile(path.join(out, files[2])))) === JSON.stringify(identity))
+  return identity
 }
 
 function writePrivate(filename, contents) {
@@ -97,94 +125,116 @@ function writePrivate(filename, contents) {
   try { fs.writeFileSync(fd, contents); fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
 }
 
-function initialize(out, name, network, pins, kms) {
+/** `newTransportKey` is the key init-keys.sh just generated; absent when one already exists. */
+function initialize(out, name, network, pins, kms, transport, newTransportKey) {
   const stat = fs.lstatSync(out)
   requireValid(stat.isDirectory() && !stat.isSymbolicLink())
-  const lock = path.join(out, '.key-init.lock')
-  fs.mkdirSync(lock, {mode: 0o700})
-  try {
-    const entries = fs.readdirSync(out)
-    const existing = files.filter(file => entries.includes(file))
-    if (existing.length) {
-      requireValid(existing.length === files.length)
-      return readIdentity(out, name, network, pins, kms)
-    }
-    // Never initialize over an older deployment or interrupted write. A fresh
-    // directory (or the kit's public Compose templates) is the only valid target.
-    requireValid(!entries.some(file => file.endsWith('.key') || file.endsWith('.new')
-      || ['identity.json', 'descriptor.json', 'signer-data', 'data'].includes(file)))
-    const attestation = kms ? null : newKey()
-    let transport = newKey()
-    while (attestation && transport.equals(attestation)) transport = newKey()
-    const identity = {name, network, attestationPubkey: kms ? kms.publicKey : publicKey(attestation), transportPubkey: publicKey(transport)}
-    const env = [
-      '# PRIVATE operator identity configuration. Never upload with transport.key.',
-      `ATTESTATION_SIGNER_BACKEND=${kms ? 'aws_kms' : 'local'}`,
-      `ATTESTATION_SIGNER_NETWORK=${network}`,
-      ...(kms ? [
-        `ATTESTATION_SIGNER_KMS_KEY_ID=${kms.keyId}`,
-        `ATTESTATION_SIGNER_KMS_REGION=${kms.region}`,
-        `ATTESTATION_SIGNER_KMS_EXPECTED_SIGNER_ID=${kms.publicKey}`,
-      ] : [`ATTESTATION_SIGNER_WIF=${encodeWif(attestation, network)}`]),
-      'ATTESTATION_SIGNER_TSO_DELIVERY=pull',
-      'ATTESTATION_SIGNER_TSO_TRANSPORT_KEY_FILE=/etc/dogeos-partner/transport.key',
-      '# Approved signer binary. Review these pins together with the runtime image.',
-      ...Object.entries(pins ?? {
-        ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION: '0.3.0',
-        ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT: '9f5a109c04d3c0239f6b7b28346819f7c92573a0',
-        ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION: '1',
-      }).map(([field, value]) => `${field}=${value}`),
-      '',
-    ].join('\n')
-    // Exclusive, fsynced writes. A partial write blocks retries instead of
-    // silently generating a replacement for an identity that may be registered.
-    writePrivate(path.join(out, files[0]), env)
-    writePrivate(path.join(out, files[1]), `${transport.toString('hex')}\n`)
-    writePrivate(path.join(out, files[2]), `${JSON.stringify(identity, null, 2)}\n`)
-    return readIdentity(out, name, network, pins, kms)
-  } finally { fs.rmdirSync(lock) }
+  const entries = fs.readdirSync(out)
+  const existing = files.filter(file => entries.includes(file))
+  if (existing.length) {
+    requireValid(existing.length === files.length && !newTransportKey)
+    return readIdentity(out, name, network, pins, kms, transport)
+  }
+  // Never initialize over an older deployment or interrupted write. A fresh
+  // directory (or the kit's public Compose templates) is the only valid target.
+  requireValid(newTransportKey && !entries.some(file => file.endsWith('.key') || file.endsWith('.new')
+    || ['identity.json', 'descriptor.json', 'signer-data', 'data', 'transport-next'].includes(file)))
+  checkTransportKey(newTransportKey, transport)
+  const attestation = kms ? null : newKey()
+  const identity = {name, network, attestationPubkey: kms ? kms.publicKey : publicKey(attestation), ...transport}
+  const env = [
+    '# PRIVATE operator identity configuration. Never upload with transport.key.',
+    `ATTESTATION_SIGNER_BACKEND=${kms ? 'aws_kms' : 'local'}`,
+    `ATTESTATION_SIGNER_NETWORK=${network}`,
+    ...(kms ? [
+      `ATTESTATION_SIGNER_KMS_KEY_ID=${kms.keyId}`,
+      `ATTESTATION_SIGNER_KMS_REGION=${kms.region}`,
+      `ATTESTATION_SIGNER_KMS_EXPECTED_SIGNER_ID=${kms.publicKey}`,
+    ] : [`ATTESTATION_SIGNER_WIF=${encodeWif(attestation, network)}`]),
+    'ATTESTATION_SIGNER_TSO_DELIVERY=pull',
+    'ATTESTATION_SIGNER_TSO_TRANSPORT_KEY_FILE=/etc/dogeos-partner/transport.key',
+    '# Approved signer binary. Review these pins together with the runtime image.',
+    ...Object.entries(pins).map(([field, value]) => `${field}=${value}`),
+    '',
+  ].join('\n')
+  // Exclusive, fsynced writes. A partial write blocks retries instead of
+  // silently generating a replacement for an identity that may be registered.
+  writePrivate(path.join(out, files[0]), env)
+  fs.renameSync(newTransportKey, path.join(out, files[1]))
+  writePrivate(path.join(out, files[2]), json(identity))
+  return readIdentity(out, name, network, pins, kms, transport)
+}
+
+/**
+ * Describe a new transport key in `stage` for the identity in `out`, whose
+ * attestation key stays. Nothing in `out` changes, so the signer keeps running.
+ */
+function stageTransport(out, stage, network, transport) {
+  const env = readEnv(out)
+  requireValid(env.get('ATTESTATION_SIGNER_NETWORK') === network)
+  const current = JSON.parse(readRegularFile(path.join(out, files[2])))
+  const attestationPubkey = env.get('ATTESTATION_SIGNER_BACKEND') === 'aws_kms'
+    ? env.get('ATTESTATION_SIGNER_KMS_EXPECTED_SIGNER_ID') : publicKey(decodeWif(env.get('ATTESTATION_SIGNER_WIF'), network))
+  requireValid(/^0[23][0-9a-f]{64}$/.test(attestationPubkey) && current.attestationPubkey === attestationPubkey)
+  requireValid(validName(current.name) && current.network === network && current.transportPubkey !== transport.transportPubkey)
+  checkTransportKey(path.join(stage, files[1]), transport)
+  const identity = {name: current.name, network, attestationPubkey, ...transport}
+  writePrivate(path.join(stage, files[2]), json(identity))
+  writePrivate(path.join(stage, 'identity.json'), json(coreDescriptor(identity)))
+  return identity
+}
+
+const validName = name => typeof name === 'string' && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(name) && name.length <= 63
+
+function parsePins(values) {
+  requireValid(/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(values['release-version']))
+  requireValid(/^[0-9a-f]{40}$/.test(values['git-commit']))
+  requireValid(/^[1-9][0-9]*$/.test(values['signing-policy-version']) && Number.isSafeInteger(Number(values['signing-policy-version'])))
+  return {ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION: values['release-version'], ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT: values['git-commit'], ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION: values['signing-policy-version']}
+}
+
+function parseKms(values) {
+  if (!values['kms-info'] && !values['kms-region']) return
+  requireValid(typeof values['kms-info'] === 'string' && /^[a-z]{2}(?:-[a-z]+)+-[0-9]+$/.test(values['kms-region']))
+  const info = JSON.parse(readRegularFile(values['kms-info']))
+  requireValid(info.KeySpec === 'ECC_SECG_P256K1' && info.KeyUsage === 'SIGN_VERIFY')
+  requireValid(info.SigningAlgorithms.includes('ECDSA_SHA_256'))
+  requireValid(/^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key\/[a-zA-Z0-9-]+$/.test(info.KeyId))
+  requireValid(info.KeyId.split(':')[3] === values['kms-region'])
+  const key = createPublicKey({key: Buffer.from(info.PublicKey, 'base64'), format: 'der', type: 'spki'})
+  const jwk = key.export({format: 'jwk'})
+  requireValid(jwk.kty === 'EC' && jwk.crv === 'secp256k1')
+  const raw = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')])
+  return {keyId: info.KeyId, region: values['kms-region'], publicKey: ECDH.convertKey(raw, 'secp256k1', undefined, 'hex', 'compressed')}
 }
 
 try {
-  const {values} = parseArgs({options: {name: {type: 'string'}, network: {type: 'string'}, out: {type: 'string'}, 'release-version': {type: 'string'}, 'git-commit': {type: 'string'}, 'signing-policy-version': {type: 'string'}, 'kms-info': {type: 'string'}, 'kms-region': {type: 'string'}}})
-  requireValid(typeof values.name === 'string' && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(values.name) && values.name.length <= 63)
-  requireValid(Object.hasOwn(versions, values.network) && typeof values.out === 'string')
-  const suppliedPins = ['release-version', 'git-commit', 'signing-policy-version'].filter(key => values[key] !== undefined)
-  requireValid(suppliedPins.length === 0 || suppliedPins.length === 3)
-  let pins
-  if (suppliedPins.length) {
-    requireValid(/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/.test(values['release-version']))
-    requireValid(/^[0-9a-f]{40}$/.test(values['git-commit']))
-    requireValid(/^[1-9][0-9]*$/.test(values['signing-policy-version']) && Number.isSafeInteger(Number(values['signing-policy-version'])))
-    pins = {ATTESTATION_SIGNER_ALLOWED_RELEASE_VERSION: values['release-version'], ATTESTATION_SIGNER_ALLOWED_GIT_COMMIT: values['git-commit'], ATTESTATION_SIGNER_ALLOWED_SIGNING_POLICY_VERSION: values['signing-policy-version']}
+  const {values} = parseArgs({options: {name: {type: 'string'}, network: {type: 'string'}, out: {type: 'string'}, 'release-version': {type: 'string'}, 'git-commit': {type: 'string'}, 'signing-policy-version': {type: 'string'}, 'kms-info': {type: 'string'}, 'kms-region': {type: 'string'},
+    'transport-identity': {type: 'string'}, 'new-transport-key': {type: 'string'}, stage: {type: 'string'}, 'disposable-wif': {type: 'boolean'}}})
+  requireValid(Object.hasOwn(versions, values.network))
+  if (values['disposable-wif']) {
+    // transport-identity.sh needs any valid signing backend to read a transport key's public half.
+    console.log(encodeWif(newKey(), values.network))
+  } else {
+    requireValid(typeof values.out === 'string' && typeof values['transport-identity'] === 'string')
+    const out = path.resolve(values.out)
+    const transport = parseTransport(values['transport-identity'], values.network)
+    let identity
+    if (values.stage) identity = stageTransport(out, path.resolve(values.stage), values.network, transport)
+    else {
+      requireValid(validName(values.name))
+      identity = initialize(out, values.name, values.network, parsePins(values), parseKms(values), transport, values['new-transport-key'])
+      const coreFile = path.join(out, 'identity.json')
+      const core = coreDescriptor(identity)
+      if (fs.existsSync(coreFile)) requireValid(JSON.stringify(JSON.parse(readRegularFile(coreFile))) === JSON.stringify(core))
+      else writePrivate(coreFile, json(core))
+    }
+    console.log('Public identity — copy the name and public keys into Governance, or upload identity.json:')
+    console.log(JSON.stringify(identity, null, 2))
+    console.log('Private files: attestation-signer.env and transport.key. Existing identities are reused without rewriting.')
   }
-  let kms
-  if (values['kms-info'] || values['kms-region']) {
-    requireValid(typeof values['kms-info'] === 'string' && /^[a-z]{2}(?:-[a-z]+)+-[0-9]+$/.test(values['kms-region']))
-    const info = JSON.parse(readRegularFile(values['kms-info']))
-    requireValid(info.KeySpec === 'ECC_SECG_P256K1' && info.KeyUsage === 'SIGN_VERIFY')
-    requireValid(info.SigningAlgorithms.includes('ECDSA_SHA_256'))
-    requireValid(/^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key\/[a-zA-Z0-9-]+$/.test(info.KeyId))
-    requireValid(info.KeyId.split(':')[3] === values['kms-region'])
-    const key = createPublicKey({key: Buffer.from(info.PublicKey, 'base64'), format: 'der', type: 'spki'})
-    const jwk = key.export({format: 'jwk'})
-    requireValid(jwk.kty === 'EC' && jwk.crv === 'secp256k1')
-    const raw = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')])
-    kms = {keyId: info.KeyId, region: values['kms-region'], publicKey: ECDH.convertKey(raw, 'secp256k1', undefined, 'hex', 'compressed')}
-  }
-  const identity = initialize(path.resolve(values.out), values.name, values.network, pins, kms)
-  // Core's public descriptor format, suitable for Governance file upload where supported.
-  const coreIdentity = {schema: 'dogeos/attestation-signer-descriptor/v1', network: identity.network,
-    publicKey: identity.attestationPubkey, transportPubkey: identity.transportPubkey}
-  const coreFile = path.join(path.resolve(values.out), 'identity.json')
-  if (fs.existsSync(coreFile) || fs.lstatSync(path.resolve(values.out)).isSymbolicLink()) {
-    requireValid(JSON.stringify(JSON.parse(readRegularFile(coreFile))) === JSON.stringify(coreIdentity))
-  } else writePrivate(coreFile, JSON.stringify(coreIdentity, null, 2) + '\n')
-  console.log('Public identity — copy the name and paired public keys into Governance:')
-  console.log(JSON.stringify(identity, null, 2))
-  console.log('Private files: attestation-signer.env and transport.key. Existing identities are reused without rewriting.')
 } catch {
   // Never echo crypto/JSON/parser exceptions: they may include private input.
-  console.error('Key initialization failed. Check arguments, directory permissions and all three identity files. Existing files must be complete, match the requested name/network and any explicit binary pins, and have private-key permissions 0600. Restore incomplete or mismatched files; keys are never overwritten. If .key-init.lock remains after an interrupted process, confirm no initializer is running before removing that empty lock directory.')
+  console.error('Key initialization failed. Check arguments, directory permissions and all three identity files. Existing files must be complete, match the requested name/network and binary pins, and have private-key permissions 0600. Restore incomplete or mismatched files; keys are never overwritten.')
   process.exitCode = 1
 }

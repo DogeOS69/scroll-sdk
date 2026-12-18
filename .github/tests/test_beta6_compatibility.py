@@ -10,6 +10,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 # Public generator point, never signing material.
 PUBLIC_KEY = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+# Shape-only ML-DSA-65 public key: 1952 bytes as 3904 hex characters.
+MLDSA_PUBLIC_KEY = "ab" * 1952
 
 
 def render(service, overlay=None):
@@ -54,7 +56,7 @@ class Beta6CompatibilityTests(unittest.TestCase):
                 "uri": "http://cubesigner-signer:3000", "delivery": "push"}
         pull = {"network": "testnet", "roles": ["Attestation"], "delivery": "pull",
                 "publicKeyOverride": PUBLIC_KEY, "transportPubkey": PUBLIC_KEY,
-                "signatureMode": "ecdsa"}
+                "transportMldsaPubkey": MLDSA_PUBLIC_KEY, "signatureMode": "ecdsa"}
         docs = self.documents(render("withdrawal-processor", {"tsoSigners": [push, pull]}))
         config = next(doc["data"]["signers.toml"] for doc in docs
                       if doc["kind"] == "ConfigMap" and "signers.toml" in (doc.get("data") or {}))
@@ -62,10 +64,14 @@ class Beta6CompatibilityTests(unittest.TestCase):
         self.assertEqual(signers[0], push)
         self.assertEqual(signers[1], {"network": "testnet", "roles": ["Attestation"],
                          "delivery": "pull", "public_key_override": PUBLIC_KEY,
-                         "transport_pubkey": PUBLIC_KEY, "signature_mode": "ecdsa"})
+                         "transport_pubkey": PUBLIC_KEY,
+                         "transport_mldsa_pubkey": MLDSA_PUBLIC_KEY, "signature_mode": "ecdsa"})
 
     def test_invalid_signer_migrations_fail_during_render(self):
         base = {"network": "testnet", "roles": ["Correctness"], "uri": "http://signer:3000"}
+        pull = {"network": "testnet", "roles": ["Attestation"], "delivery": "pull",
+                "publicKeyOverride": PUBLIC_KEY, "transportPubkey": PUBLIC_KEY,
+                "transportMldsaPubkey": MLDSA_PUBLIC_KEY}
         cases = [({**base, "role": "Correctness"}, "role is retired"),
                  ({**base, "roles": []}, "exactly one role"),
                  ({**base, "roles": ["Correctness", "Attestation"]}, "exactly one role"),
@@ -73,7 +79,11 @@ class Beta6CompatibilityTests(unittest.TestCase):
                  ({**base, "roles": ["unknown"]}, "Correctness or Attestation"),
                  ({**base, "delivery": "poll"}, "push or pull"),
                  ({**base, "delivery": "pull"}, "pull tsoSigner needs"),
-                 ({**base, "uri": None}, "push tsoSigner needs uri")]
+                 ({**base, "uri": None}, "push tsoSigner needs uri"),
+                 ({**pull, "transportMldsaPubkey": None}, "set together"),
+                 ({**pull, "transportPubkey": None}, "set together"),
+                 ({**pull, "transportPubkey": None, "transportMldsaPubkey": None},
+                  "pull tsoSigner needs")]
         for signer, message in cases:
             with self.subTest(message=message):
                 result = render("withdrawal-processor", {"tsoSigners": [signer]})

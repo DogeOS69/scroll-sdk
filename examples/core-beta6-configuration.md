@@ -24,14 +24,19 @@ Beta.6 implements [core #1483](https://github.com/DogeOS69/dogeos-core/pull/1483
 Each WP `[[tso_signers]]` entry uses `roles = ["Correctness"]` or
 `roles = ["Attestation"]`, with exactly one role. The old `role` field is
 rejected. Helm `tsoSigners` uses `publicKeyOverride` and `transportPubkey`, which
-render to `public_key_override` and `transport_pubkey` in native TOML.
+render to `public_key_override` and `transport_pubkey` in native TOML. Since
+dogeos-core #2018 (withdrawal-processor chart 0.1.30), a pull signer also pins
+`transportMldsaPubkey` (`transport_mldsa_pubkey`), its ML-DSA-65 transport key.
 
 In-cluster CubeSigner keeps `delivery = "push"` and its internal Service URI.
-An external attestation signer uses `delivery = "pull"`, both public keys,
-and no URI. Preserve its attestation key; create and persist its separate
+An external attestation signer uses `delivery = "pull"`, its attestation key
+and both transport keys, and no URI. Preserve its attestation key; create and persist its separate
 transport key, export its `--print-identity` descriptor, and register the
 descriptor before enabling pull delivery. Use the
-[partner runbook](../partner-kit/attestation-signer/README.md).
+[partner runbook](../partner-kit/attestation-signer/README.md). Only a partner kit
+with `./signer.sh stage-transport` exports `transportMldsaPubkey`; a descriptor
+from an older kit (`dogeos/attestation-signer-descriptor/v1`) has no such key, so
+partners must update their kit first.
 
 Partners do not provide a signer endpoint or open an inbound signing port.
 The reference Compose deployment binds both local preflight (`4040`) and

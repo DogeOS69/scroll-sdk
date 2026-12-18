@@ -28,6 +28,9 @@ env:
 #       cert-manager.io/cluster-issuer: letsencrypt-prod
 #       nginx.ingress.kubernetes.io/proxy-body-size: "16m"
 #   and set tls[0].secretName (e.g. tso-tls).
+# Signed /signer/* requests carry about 7 KB of transport-signature headers
+# (one is 6,618 characters); see "Signed request headers" in the README for
+# the ALB, WAF and nginx header limits.
 ingress:
   main:
     ingressClassName: alb

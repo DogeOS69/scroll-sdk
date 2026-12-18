@@ -31,9 +31,11 @@ automatically; tracked public templates/scripts do not block it.
 Only a private output file that is already tracked needs to be untracked first.
 Review your own TOML before any commit: ignore rules do not hide tracked files.
 
-The supplied `.env.example` pins the official Core `v0.3.0-beta.10` image and
-its matching binary identity (release `0.3.0`, commit
-`9f5a109c04d3c0239f6b7b28346819f7c92573a0`, signing policy `1`).
+The supplied `.env.example` pins an official Core image by digest and its
+matching binary identity (release version, commit and signing policy version).
+This kit needs a Core release that contains #2018: the signer image generates
+the hybrid transport key and prints the public identity. Images up to
+`v0.3.0-beta.10` cannot do either.
 
 **Dogecoin mainnet signers use `dogeos69/attestation-signer-mainnet`** (Core
 #1891). It is built from the same commit with the same pins but without the
@@ -57,20 +59,22 @@ For a local signing key:
 ```
 
 Use `mainnet`, `testnet`, or `regtest` as appropriate. No RPC connection or
-deployment kit is needed for local initialization. The script runs cryptography
-inside a pinned Docker Official Node image with networking disabled. It does
-not start the signer. For AWS KMS, use the alternative immediately below.
+deployment kit is needed for local initialization. The pinned signer image
+generates the transport key, and a pinned Docker Official Node image generates
+the local signing key; both run with networking disabled. This does not start
+the signer service. For AWS KMS, use the alternative immediately below.
 
 | File in this directory | Purpose | May be shared? |
 | --- | --- | --- |
 | `attestation-signer.env` | Local WIF **or** KMS reference and pinned public key; binary approval pins | No |
-| `transport.key` | Independent local transport private key used to authenticate to TSO | No |
-| `public-identity.json` | Name, network, labelled `attestationPubkey` and `transportPubkey` | Yes |
-| `identity.json` | Core public descriptor format: schema, network, `publicKey`, `transportPubkey` | Yes, where the portal accepts this format |
+| `transport.key` | Independent local transport private keys (secp256k1 and ML-DSA-65, one JSON file) used to authenticate to TSO | No |
+| `public-identity.json` | Name, network, labelled `attestationPubkey`, `transportPubkey`, `transportMldsaPubkey` and `transportAuthSuite` | Yes |
+| `identity.json` | Core public descriptor format (v2): schema, network, `publicKey`, `transportPubkey`, `transportMldsaPubkey`, `transportAuthSuite` | Yes, where the portal accepts this format |
 | `.env` | Compose project name, approved image/pins, local port choices | Review before sharing |
 | `data/` | This instance's SQLite database and related files | No |
 
-The terminal displays the **two public keys**, never the private keys. To see
+The terminal displays the **public keys**, never the private keys. The
+ML-DSA-65 key is 3904 hex characters; copy it from the file, not by hand. To see
 them again, run `./signer.sh identity`. Backup both private identity files.
 Rerunning the same initialization verifies and reuses a complete identity; it
 never rotates keys. Incomplete or mismatched files stop initialization. Restore
@@ -82,7 +86,7 @@ initializer is still running.
 
 The attestation key supports `local` or `aws-kms`; the transport key remains a
 local file. KMS private key material stays in AWS. The bridge operator receives
-the same two public keys regardless of backend.
+the same public keys regardless of backend.
 
 Prepare AWS access **for containers**, not just a host CLI session. Copy
 `aws.env.example` to `aws.env`, then provide temporary credentials there or
@@ -151,7 +155,7 @@ Configure both IAM and the KMS key policy as necessary; do not grant signing
 access across all keys. Creation privilege is not required for normal operation.
 
 `Workspace ready` means local files are prepared; it does **not** mean a KMS key
-has been created. Initialization is complete when the two public keys and the
+has been created. Initialization is complete when the public keys and the
 `public-identity.json` / `identity.json` locations are printed.
 
 If the command reports **AWS authentication failed ... No KMS creation was
@@ -170,14 +174,16 @@ automatic creation retry: inspect your AWS audit records and the private
 `--kms-key-id`. Do not clear this record and unknowingly create more keys.
 No AWS provider error output is printed into public logs by initialization.
 
-## 3. Register your two public keys in DogeOS Governance
+## 3. Register your public keys in DogeOS Governance
 
 Open the **DogeOS Governance** deployment selected by your bridge operator.
-Paste the attestation and transport public keys into their respective fields
-on **the same signer record**, associate your team, and use the agreed name.
-Alternatively upload `identity.json` if that portal version supports the core
-public descriptor format; otherwise use the two labelled fields from
-`public-identity.json`. Portal upload compatibility is not inferred merely from
+Paste the attestation key and **both** transport public keys (secp256k1 and
+ML-DSA-65) into their respective fields on **the same signer record**, associate
+your team, and use the agreed name. Alternatively upload `identity.json` if that
+portal version supports the core v2 public descriptor format; otherwise use the
+labelled fields from `public-identity.json`. If the portal has no field for the
+ML-DSA-65 key, send `identity.json` to the bridge operator over your agreed
+trusted channel: the bridge cannot register a pull signer without it. Portal upload compatibility is not inferred merely from
 a filename. No automatic Governance API integration is performed by this kit.
 
 If you paste public keys, no additional identity-file handoff is required.
@@ -304,8 +310,10 @@ rotation, never just to make a rotation report serving.
 ```
 
 `start` performs Compose validation and starts/recreates only this signer.
-`check` verifies the runtime attestation identity, network, `enforce`, and serving
-AdvanceL1/AdvanceL2 capabilities. Retry after startup if necessary; failures
+`check` verifies the runtime attestation identity, both transport public keys,
+network, `enforce`, and serving AdvanceL1/AdvanceL2 capabilities. It also prints
+`tsoState`: `connected` after an authenticated poll succeeds, `auth_rejected`
+when the TSO refuses the transport keys or registration. Retry after startup if necessary; failures
 must be investigated, not bypassed. Rotations with empty allowlists report
 `not_configured` and affect neither this check nor `/ready`.
 
@@ -342,7 +350,7 @@ signer's directory, check the rotation export the bridge operator sends you:
 
 It re-verifies the active kit, then runs the signer image's `inspect-rotation`
 offline with only the kit's network and protocol context; your keys, TOML and AWS files are not
-passed to it. Both beta.10 images in `.env.example` include this subcommand.
+passed to it.
 It prints the decoded old/new sets, the grace and the exact `allowed_next_bridge_script_hashes` line. After
 your team's review, add that line to `attestation-signer.toml` and restart with
 `./signer.sh start`, one signer at a time. The new signers are set up as new
@@ -391,6 +399,83 @@ differs.
 Keep both files at mode 0600. If the release also comes with a new kit, import
 it between `stop` and `start` as in "Kit update". Never rerun initialization or
 key creation for an upgrade.
+
+## Moving to the hybrid transport key
+
+Since Core #2018 the TSO accepts only requests signed with both a secp256k1 and
+an ML-DSA-65 transport key. A signer set up with `v0.3.0-beta.10` or earlier has
+a single-hex `transport.key` that the new image refuses, and its v1
+`identity.json` lacks the ML-DSA-65 key. It needs a new transport key file. Its
+**attestation key, database and TOML stay**; this is not a RotateKey.
+
+There is no mixed-version period: the bridge operator upgrades the TSO, the
+withdrawal processor and every signer in one maintenance window.
+
+**Before the window**, while the old signer keeps running, keep the old kit
+files for a rollback, copy the new kit's scripts and `docker-compose.yml` over
+this directory, then stage the key with the new image that the release owner
+gives you:
+
+```bash
+mkdir previous-kit   # if it exists, the old files are already saved: do not copy again
+cp -a signer.sh docker-compose.yml scripts README.md .env attestation-signer.env previous-kit/
+cp -a /path/to/new-kit/{signer.sh,docker-compose.yml,scripts,README.md} .
+./signer.sh stage-transport --image 'dogeos69/attestation-signer@sha256:<NEW_DIGEST>'
+```
+
+This writes only `transport-next/`. Send `transport-next/identity.json` to
+Governance or the bridge operator as in step 3. Do not run `start` with the new
+scripts until the window: if the old container must be restarted before then,
+use `docker compose restart attestation-signer`. `check` and `inspect` keep
+working for the old signer; `check` then reports `transportKeysMatch` as
+`not_reported_before_hybrid_transport`, because the old release does not report
+its transport key.
+
+**In the window**, when the bridge operator tells you to stop:
+
+```bash
+./signer.sh stop
+# Take the stopped backup described below, then set the new pins in .env and
+# attestation-signer.env as in "Upgrading to a new release".
+./signer.sh activate-transport
+```
+
+`activate-transport` checks that the image now in `.env` reads the staged key as
+the registered identity, replaces `transport.key` and the two public files, and
+keeps the previous ones as `*.before-rotation-<time>`. Start only after the
+bridge operator confirms that the new TSO and withdrawal processor have
+registered your new keys:
+
+```bash
+./signer.sh start
+./signer.sh check   # tsoState must become "connected"
+```
+
+**Rollback** is for the whole deployment, on the bridge operator's decision.
+The old image needs its old `transport.key`, pins and scripts. Stop the signer,
+then restore the old kit files and, if you ran `activate-transport`, the three
+files it kept (use the `<time>` it printed):
+
+```bash
+./signer.sh stop
+rm -r scripts
+cp -a previous-kit/. .
+for f in transport.key identity.json public-identity.json; do
+  cp -a "$f" "$f.before-rotation-rollback"
+  cp -a "$f.before-rotation-<time>" "$f"
+done
+./signer.sh start
+```
+
+The new transport key stays in `transport.key.before-rotation-rollback`. Keep the
+current `data/`; do not restore an older database over completed work without
+agreeing it with the bridge operator. The stopped backup is taken after the new
+scripts were copied, so on its own it does not restore the old kit. Remove
+`previous-kit/` when the deployment no longer needs a rollback.
+
+Use the same two commands, without `--image`, to replace the transport keys
+later. The TSO keeps the registered keys until it restarts, so agree the time
+with the bridge operator. Use a separate transport key for each TSO deployment.
 
 ## Routine operation, backup and troubleshooting
 
@@ -441,6 +526,7 @@ may make rollback unsafe; preserve a stopped pre-upgrade backup.
 | Start refuses the active kit | Re-import the approved kit; never edit files under `bundles/` |
 | Local checks fail | Inspect `/policy` for AdvanceL1/L2 blocks; check RPC quorum, release pins, proof artifacts and network |
 | `/ready` is 503 | Inspect `/policy`: an empty rotation allowlist (`not_configured`) never causes it; look for a blocked AdvanceL1/L2, or a rotation with targets that does not serve |
+| `transport.key` is refused as the single-hex format | Keep the file and follow "Moving to the hybrid transport key" |
 | No TSO polls | Check outbound DNS/routes, TSO endpoint, transport registration and clock; local health is insufficient |
 | No proof artifact access | Check the request's proof-store origin/access, not the Ethereum DA blob bucket |
 | Stop takes up to 60 seconds | Compose sends SIGTERM, then may force-kill after the grace period; do not mistake a forced exit for an application-level drain or delete SQLite files |

@@ -171,7 +171,8 @@ externalSecrets:
 # doge-config. Each entry renders to one [[tso_signers]] table:
 #   roles -> roles (exactly one entry today), delivery -> delivery,
 #   publicKeyOverride -> public_key_override,
-#   transportPubkey -> transport_pubkey, uri -> uri (push only).
+#   transportPubkey -> transport_pubkey,
+#   transportMldsaPubkey -> transport_mldsa_pubkey, uri -> uri (push only).
 tsoSigners:
   # In-cluster CubeSigner: push to its Service, unprefixed TSO routes.
   - network: "<TODO>"
@@ -184,12 +185,14 @@ tsoSigners:
     signatureMode: "ecdsa"
   # One entry per external attestation signer, from the operator's
   # descriptor (`attestation_signer --print-identity`). Pull signers dial out
-  # to the TSO's /signer/* routes, so they have no uri; both keys are pinned.
+  # to the TSO's /signer/* routes, so they have no uri; the attestation key
+  # and both transport keys (secp256k1 and ML-DSA-65) are pinned.
   # - network: "<TODO>"
   #   roles: ["Attestation"]
   #   delivery: "pull"
   #   publicKeyOverride: "<66-hex attestation pubkey>"
   #   transportPubkey: "<66-hex transport pubkey>"
+  #   transportMldsaPubkey: "<3904-hex ML-DSA-65 transport pubkey>"
   #   signatureMode: "ecdsa"
 
 # Persistence Configuration

@@ -25,7 +25,7 @@ ETH_DA_SUBMITTER_CHART_VERSION ?= 0.1.7
 PROOF_COORDINATOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/proof-coordinator
 PROOF_COORDINATOR_CHART_VERSION ?= 0.3.7
 WITHDRAWAL_PROCESSOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/withdrawal-processor
-WITHDRAWAL_PROCESSOR_CHART_VERSION ?= 0.1.29
+WITHDRAWAL_PROCESSOR_CHART_VERSION ?= 0.1.30
 PREINSTALLS_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/preinstalls-deployer
 PREINSTALLS_CHART_VERSION ?= 0.1.3-dogeos
 PREINSTALLS_TIMEOUT ?= 20m
@@ -204,7 +204,7 @@ install-cubesigner-signer:
 
 install-tso:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i tso-service oci://ghcr.io/dogeos69/scroll-sdk/helm/tso-service -n "$(NAMESPACE)" \
-		--version=0.1.14 \
+		--version=0.1.15 \
 		--values values/tso-service-production.yaml \
 		--wait
 
@@ -256,7 +256,7 @@ install-frontends:
 # The Portal's history API, routed same-origin under /api/history/v1 on the Portal's host.
 install-dogeos-bridge-history:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i dogeos-bridge-history oci://ghcr.io/dogeos69/scroll-sdk/helm/dogeos-bridge-history -n "$(NAMESPACE)" \
-		--version=0.0.2 \
+		--version=0.0.3 \
 		--values values/dogeos-bridge-history-production.yaml
 
 
