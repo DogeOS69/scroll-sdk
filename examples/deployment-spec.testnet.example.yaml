@@ -20,9 +20,9 @@ metadata:
 
 # Pin the SDK templates, including the shared-ALB and existing-NLB charts.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
-# SDK templates and chart pins for Core v0.3.0-beta.10 (merge of SDK PR #226).
+# SDK templates and chart pins for Core v0.3.0-beta.11 (merge of SDK PR #239).
 templates:
-  sdkRevision: 1af2746c90c65be10c0d0992f5da4fd0353be69e
+  sdkRevision: d082e6e0476c45f1d0999afd87a3ac4650c701b4
 
 # Reference existing infrastructure; this spec does not create a cluster, KMS
 # keys, IAM roles or buckets. Prepare those with your infrastructure templates and
