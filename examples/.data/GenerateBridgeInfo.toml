@@ -5,6 +5,10 @@
 
 [default]
 network = "testnet"
+# Dogecoin block the bridge's confirmed state starts from (the genesis anchor).
+initial_confirmed_block_number = 0
+# Absolute recovery CLTV height, below 500000000. Placeholder: the generator
+# refuses it; set at least the genesis anchor plus 259200 blocks.
 timelock = 100
 
 # TEE single-signer pubkey, compressed secp256k1 public key hex.
@@ -25,9 +29,16 @@ pubkeys = [
   "03fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
 ]
 
+# Recovery: Mr of R hashed key slots behind the timelock (Core #2051). Each
+# entry is the HASH160 of a holder's compressed public key, 40 lowercase hex,
+# in slot order, copied from the holder's hash card. Recovery public keys are
+# never configured. No slot may be the hash of the TEE key, an attestation key,
+# or either key's negation. Mainnet needs at least 3 slots and threshold 2.
+# These example slots are the hashes of throwaway keys; replace them.
 [default.recovery]
 threshold = 2
-pubkeys = [
-  "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
-  "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+slot_hashes = [
+  "7dd65592d0ab2fe0d0257d571abf032cd9db93dc",
+  "c42e7ef92fdb603af844d064faad95db9bcdfd3d",
+  "4747e8746cddb33b0f7f95a90f89f89fb387cbb6",
 ]
