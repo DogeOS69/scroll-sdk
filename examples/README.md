@@ -264,8 +264,8 @@ activate them. Check the generated genesis gas limit and the initialized
 420,000 gwei cap are compiled into dogeos-reth
 ([dogeos-reth #19](https://github.com/DogeOS69/dogeos-reth/pull/19)) and need a
 rollup-node release that pins it (`v0.3.0-beta.2` or later; the testnet examples
-select `tsuki-v0.14.3` and mainnet needs a qualified image, see
-[beta.10 image selection](core-beta10-images.md)). E10 is decided; D48
+select `v0.3.0-beta.11` and mainnet needs a qualified image, see
+[beta.11 image selection](core-beta11-images.md)). E10 is decided; D48
 and the cap are confirmed, awaiting devnet validation. `MAX_L2_BASE_FEE` is
 `420000000000000`, and `DOGEOS_MAXIMUM_BASE_FEE` re-exports it. D48 / E10 is a
 new Tsuki entry, `DOGEOS_BASE_FEE_PARAMS_TSUKI = BaseFeeParams::new(48, 10)`;
@@ -303,8 +303,8 @@ policy comes from SDK templates rather than a second set of CLI defaults.
 
 ## Core release configuration
 
-The core service examples target **v0.3.0-beta.10**, pinned by digest. See the
-[beta.10 image selection](core-beta10-images.md) and follow the
+The core service examples target **v0.3.0-beta.11**, pinned by digest. See the
+[beta.11 image selection](core-beta11-images.md) and follow the
 [beta.6 configuration checklist](core-beta6-configuration.md) for the signer
 format, independent S3 targets, binary approval pins and proof identities.
 Update the generated deployment configuration together with the images;

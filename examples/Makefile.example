@@ -13,7 +13,7 @@ DSTACK_CONTROLLER_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/dstack-control
 DSTACK_CONTROLLER_CHART_VERSION ?= 0.1.7
 DSTACK_CONTROLLER_VALUES ?= values/dstack-controller-production.yaml
 SCROLL_MONITOR_CHART ?= oci://ghcr.io/dogeos69/scroll-sdk/helm/scroll-monitor
-SCROLL_MONITOR_CHART_VERSION ?= 0.1.73-dogeos
+SCROLL_MONITOR_CHART_VERSION ?= 0.1.74-dogeos
 # prep-charts emits this overlay separately from the base monitor values.
 # Keep applying it on subsequent monitor upgrades.
 SCROLL_MONITOR_DSTACK_VALUES ?= $(wildcard values/scroll-monitor-dstack.yaml)
@@ -192,7 +192,7 @@ install-eth-da-submitter:
 
 install-fee-oracle:
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i fee-oracle oci://ghcr.io/dogeos69/scroll-sdk/helm/fee-oracle -n "$(NAMESPACE)" \
-		--version=0.0.12 \
+		--version=0.0.13 \
 		--values values/fee-oracle-production.yaml
 
 install-cubesigner-signer:

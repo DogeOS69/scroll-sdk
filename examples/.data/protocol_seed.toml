@@ -1,7 +1,8 @@
 # protocol_seed.toml - operator-supplied input for generate_protocol_context.
 #
-# Matches the generate_protocol_context input shape of Core v0.3.0-beta.10,
-# the release these examples pin (key_rotation_min_grace_blocks, Core #1911).
+# Matches the generate_protocol_context input shape of Core v0.3.0-beta.10 and
+# v0.3.0-beta.11, the release these examples pin (key_rotation_min_grace_blocks,
+# Core #1911).
 # v0.3.0-beta.9 and earlier expect key_rotation_min_grace_wf_txs instead
 # (beta.8 and earlier also expect genesis_state_root).
 # `scrollsdk setup bridge-init --step 1-prepare` writes this file; CLI versions

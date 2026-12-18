@@ -139,7 +139,7 @@ on top of the amount, so the smallest withdrawal costs 2 DOGE (dogeos-core#1821)
 and minimum withdrawal values already use L2 wei.
 
 Core service images, including the KMS-enabled withdrawal-processor, use
-`v0.3.0-beta.10`, pinned by digest. See [the release pins](core-beta10-images.md).
+`v0.3.0-beta.11`, pinned by digest. See [the release pins](core-beta11-images.md).
 The spec selects KMS for the sequencer; the fee wallet still uses a local key.
 The contracts deployment example uses rc.12. Select the matching rc.12 genesis
 and verification images explicitly when using a CLI release whose defaults are
@@ -266,12 +266,12 @@ placeholders, not working identities or credentials.
 | Infrastructure, endpoints and domains | Fill the existing ALB/listener/target-group references and EKS kubeContext as described above. Select the existing cluster/namespace, PostgreSQL host/user and the matching Dogecoin RPC. Review the public execution/beacon URLs in the selected spec; use private `deployment.env` references for authenticated providers. Select Fee Oracle Ethereum sampling independently. Set `frontend.baseDomain` once. The proof URL derives from its `proofCoordinator` subdomain and dstack ingress defaults to `dstack.<baseDomain>`; explicit endpoint overrides remain supported. |
 | Environment file | Fill the referenced environment variables, `DOGECOIN_FEE_WALLET_KEY` and `VASTAI_API_KEY`; review the three Ethereum endpoint defaults in the spec. The KMS/SQLite example does not use `DOGECOIN_SEQUENCER_KEY`, `SEQUENCER_SIGNING_KEY` or `DSTACK_DATABASE_URL`. |
 | Owner, fee-vault recipient and deployment salt | Select the owner address, an independently controlled Dogecoin P2PKH fee-vault recipient, and a unique deployment salt. Preparation creates the deployer account unless the spec explicitly imports one. |
-| Reth image tags | The testnet example selects `dogeos69/rollup-node:tsuki-v0.14.3@sha256:83fc65bf…a961` for RPC, sequencer and bootnodes: the image Core `v0.3.0-beta.10` pins for its e2e harness, qualified for process/mock runs only. Real proving needs a separately qualified rollup-node image, so the mainnet example leaves the three tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`; pin a qualified release by digest. Review compatibility with the selected chain configuration before deployment; keep all three roles on the same release. Reth and Core use independent release versions. |
-| Bridge public keys | Select the CubeSigner role ID (and key ID for a multi-key role); plan queries the TEE public key. Preparation obtains the Bridge sequencer public key from KMS and derives the fee-wallet public key from its environment WIF. Supply three recovery public keys using [Prepare the Bridge keys](#prepare-the-bridge-keys). |
-| Bridge policy | Replace `timelock: 100` with a reviewed future Dogecoin block height below 500,000,000. Attestation and recovery each select 2-of-3; funding requires 6 confirmations. Review these policies and funding budgets. The initial sequencer amount remains exactly 42,069,000 satoshis. |
+| Reth image tags | The testnet example selects `dogeos69/rollup-node:v0.3.0-beta.11@sha256:3093903e…563d1` for RPC, sequencer and bootnodes: the dogeos-rollup-node release Core `v0.3.0-beta.11` is rolled out with. The mainnet example leaves the three tags as `TODO_QUALIFIED_ROLLUP_NODE_TAG`; select a reviewed mainnet release and pin it by digest. Review compatibility with the selected chain configuration before deployment; keep all three roles on the same release. Reth and Core use independent release versions. |
+| Bridge public keys | Select the CubeSigner role ID (and key ID for a multi-key role); plan queries the TEE public key. Preparation obtains the Bridge sequencer public key from KMS and derives the fee-wallet public key from its environment WIF. Supply three recovery slot hashes from the holders' hash cards using [Prepare the Bridge keys](#prepare-the-bridge-keys); never their public keys. |
+| Bridge policy | Replace `timelock: 100` with a reviewed future Dogecoin block height below 500,000,000. Attestation selects 2-of-3 and recovery 2 of 3 hashed slots (mainnet generation refuses fewer than 3 slots or a threshold below 2); funding requires 6 confirmations. Review these policies and funding budgets. The initial sequencer amount remains exactly 42,069,000 satoshis. |
 | Ethereum anchor | Keep `ethereumAnchor.blockTag: finalized` for a fresh deployment. `setup bridge-funding` resolves and saves the finalized block hash/height with transaction index 0 before DA starts. An explicit historical `blockNumber` and `transactionIndex` pair is available for reviewed overrides; do not combine it with `blockTag`. |
 | Attestation identities | Fill `bridge.attestation.signers` from approved Governance records: one `name`, `attestationPubkey`, `transportPubkey` and `transportMldsaPubkey` (the ML-DSA-65 transport key that dogeos-core #2018 requires) per signer, in initial Bridge public-key order. `bridge.attestation.threshold` selects the required signatures; the member count derives from the list. No descriptor files or publicly reachable signer endpoints are required. |
-| Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.10` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
+| Proof software release | Keep `preparation.proofRelease.version: v0.3.0-beta.11` or select the reviewed compatible version. Plan retrieves the official release manifest and checksum, validates them and freezes image pins. No manifest file or SHA256 is an operator input. If the release is missing, plan reports a core release dependency before resource creation. |
 | Workload roles and KMS keys | Fill `infrastructure.aws.roles` with the existing same-account role ARNs and each `kms.keyId` / `sequencerKms.keyId` with an existing key ARN, ID or alias. The roles must already allow their KMS signing, S3 and Secret access; the withdrawal-processor role also signs with the Bridge sequencer key. |
 | Proof resources | The example selects `preparation.proofAws: {action: reuse, publicReadMode: existing-public-s3}`: setup aws reads the existing proof bucket and token Secret metadata and writes `proof-aws.json`. Use `existing-gateway` with `publicEndpointUrl` for a gateway or CDN origin; optional `secretName` selects a nonstandard Secret. Public read access is configured outside the CLI. Access/readback still needs validation during publication. |
 | dstack credentials | Set `VASTAI_API_KEY` in the private environment file. `vastaiApiKeyEnv` names that variable; no extra key file is needed. The alternative `vastaiApiKeyFile` remains supported; choose only one. Importing credentials does not rent GPUs. |
@@ -363,7 +363,7 @@ Decide who controls each key before running plan:
 | --- | --- | --- |
 | Dogecoin Bridge sequencer | Set `preparation.bridge.production.sequencerKms: {action: reuse, keyId: <existing key>}`; setup aws reads and pins its ARN and public key. | The private key stays in AWS KMS. |
 | Dogecoin fee wallet | `setup bridge-funding` derives and pins its public key and funding address; no spec fields are needed. | Put its compressed WIF in `DOGECOIN_FEE_WALLET_KEY` in the private environment file. |
-| Three recovery signers | Each custodian creates or selects their own key and supplies only its compressed public key. Fill the three `bridge.recovery.publicKeys` entries in the agreed order. | Each custodian retains their private key and backup; do not collect these into the deployment env file. |
+| Three recovery holders | Each holder creates their own key on their own device and supplies only its hash card: the `HASH160` of the compressed public key (its slot hash). Fill the three `bridge.recovery.slotHashes` entries in the agreed slot order. | Each holder retains their private key and backup; never collect recovery public keys or private keys. |
 | CubeSigner TEE | Provide the role/key reference described above; plan resolves the public key. | The hosted private key stays in CubeSigner. |
 | Three attestation signers | Copy each approved Governance record's paired public keys into `bridge.attestation.signers`. | Each partner retains their signer credentials. These are separate from the recovery keys. |
 
@@ -377,25 +377,34 @@ funding below. It does not create a key, assign an alias or grant permissions:
 needed. The local alternative is `sequencerPublicKey` plus `sequencerKeyEnv`;
 do not combine those fields with `sequencerKms`.
 
-Recovery custodians do **not** need a Dogecoin node. Give each custodian the
+Recovery holders do **not** need a Dogecoin node. Since Core `v0.3.0-beta.11`
+(Core #2051) the Bridge script commits only to each holder's slot hash, the
+`HASH160` of their compressed public key; a holder's public key first appears
+on chain in a recovery spend. Give each holder the
 [offline recovery-key guide](../partner-kit/recovery-key/README.md). With a CLI
-build containing `helper recovery-key`, each runs this on their own machine:
+build whose `helper recovery-key` writes a hash card, each runs this on their
+own machine:
 
 ```bash
 scrollsdk helper recovery-key --network testnet --output "$HOME/.dogeos-recovery-key"
 ```
 
-Each custodian retains `recovery-key.private.json` and sends only
-`recovery-key.public.json`. Copy the `publicKey` from each of the three public
-files into `bridge.recovery.publicKeys` in the agreed
-order. Check that the network matches and all three public keys are distinct.
+Each holder retains `recovery-key.private.json` and sends only the hash card
+`recovery-slot-hash.json`. Copy the `hash160` from each of the three hash cards
+into `bridge.recovery.slotHashes` in the agreed slot order, and have a second
+person confirm each value against the hash the holder's machine displays. Check
+that the network matches and all three slot hashes are distinct. A slot may not
+be the hash of the TEE key, an attestation key or either key's negation; the
+CLI and Core refuse such a policy. The commitment is fixed for the Bridge's
+life: every RotateKey copies it, so replacing a holder means a new genesis.
 The command uses local cryptographic randomness and needs no RPC, node, AWS,
-CubeSigner account or deployment spec. A repeated create refuses to overwrite
+CubeSigner account or deployment spec. Keys created by an earlier CLI were
+handed over as public keys: create new ones for a hashed-recovery Bridge. A repeated create refuses to overwrite
 the directory; `--action inspect` verifies the saved key or restored backup.
 This software-key helper is for rehearsal; it does not implement hardware custody
 or the emergency recovery transaction signing workflow. Production custody must
 also demonstrate signing the actual Bridge recovery script and preserve its
-public configuration, key order and timelock.
+public configuration, slot order and timelock.
 
 For the local fee wallet (and the optional local sequencer backend), one option is Dogecoin Core with
 wallet support enabled, plus `dogecoin-cli` and `jq`. Use a wallet you control,
@@ -730,7 +739,7 @@ selected KMS operations; do not put cloud credentials in the spec.
 ## Real proof generation and completion limits
 
 The operator selects `preparation.proofRelease.version`, for example
-`v0.3.0-beta.10`. Plan reads the official `DogeOS69/dogeos-core` release
+`v0.3.0-beta.11`. Plan reads the official `DogeOS69/dogeos-core` release
 `proof-release-<version>`, downloads `dogeos-proof-release-v1.json` and its
 published `.sha256`, verifies the checksum and schema, and caches the verified
 manifest by digest. The immutable plan records the manifest path, checksum and
@@ -738,10 +747,10 @@ compiler/Worker image digests; the stages use these pins without selecting a new
 release. The checksum verifies the artifact against the publisher's release; it
 is not an independent publisher signature. No operator-generated hash is needed.
 
-**Release dependency:** `proof-release-v0.3.0-beta.10` and its manifest/checksum
-were published on 2026-12-04. Plan still verifies the published checksum and
+**Release dependency:** `proof-release-v0.3.0-beta.11` and its manifest/checksum
+were published on 2026-12-18. Plan still verifies the published checksum and
 freezes the matching image digests; a service tag alone does not select proof
-materials. See the [beta.10 image selection](core-beta10-images.md) for the
+materials. See the [beta.11 image selection](core-beta11-images.md) for the
 release pins.
 
 For an offline/private release handoff only, replace `version` with

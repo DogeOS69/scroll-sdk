@@ -6,11 +6,9 @@
 # .scrollsdk/inputs/deployment-kit/published.json.
 # Replace REPLACE_WITH_*, TODO_*, *.example.invalid and the marked numeric inputs.
 # This file contains no private keys, signer sessions or working credentials.
-# WARNING: the Reth pin below (rollup-node tsuki-v0.14.3) is qualified by Core
-# for harness process/mock runs only, but this example selects real/enforce
-# proofs. The CLI does not check this: before planning, replace the three Reth
-# tags under images.services with a rollup-node image qualified for real proving.
-# A mock/observe rehearsal needs a different proof setup, without
+# The Reth pins below select dogeos-rollup-node v0.3.0-beta.11, the release
+# Core v0.3.0-beta.11 is rolled out with. This example selects real/enforce
+# proofs. A mock/observe rehearsal needs a different proof setup, without
 # capacityManager, proofRelease or proofPublication, which this example does
 # not cover.
 version: "1.0"
@@ -18,7 +16,7 @@ version: "1.0"
 metadata:
   name: example-testnet
   environment: testnet
-  description: "beta.10 / rc.12 preparation with production Bridge initialization"
+  description: "beta.11 / rc.12 preparation with production Bridge initialization"
 
 # Pin the SDK templates, including the shared-ALB and existing-NLB charts.
 # Fetch this commit into --sdk-dir before planning; see deployment-spec.md.
@@ -215,11 +213,13 @@ bridge:
       transportMldsaPubkey: REPLACE_WITH_PARTNER_C_ML_DSA_65_TRANSPORT_PUBLIC_KEY
     threshold: 2
   recovery:
-    # Compressed public keys, in multisig order; see deployment-spec.md.
-    publicKeys:
-      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_1
-      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_2
-      - REPLACE_WITH_COMPRESSED_RECOVERY_PUBLIC_KEY_3
+    # Slot hashes from the holders' hash cards, in slot order (Core #2051):
+    # HASH160 of each holder's compressed public key, 40 lowercase hex.
+    # Never a public key; see deployment-spec.md.
+    slotHashes:
+      - REPLACE_WITH_RECOVERY_SLOT_HASH_1
+      - REPLACE_WITH_RECOVERY_SLOT_HASH_2
+      - REPLACE_WITH_RECOVERY_SLOT_HASH_3
     threshold: 2
     # REQUIRED: replace 100 with a reviewed future Dogecoin block height (<500000000).
     # The production planner intentionally rejects this unfilled placeholder.
@@ -300,20 +300,19 @@ genesis:
 images:
   services:
     # Reth is released separately from Core; keep all three roles on the
-    # same compatible rollup-node release. tsuki-v0.14.3 (TsukiV2, codec v12)
-    # is the image Core v0.3.0-beta.10 pins for its e2e harness. Core qualifies
-    # it as a harness process/mock image only: real proving needs a separately
-    # qualified rollup-node image, which replaces these three pins.
-    l2Rpc: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
-    l2Sequencer: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
-    l2Bootnode: {repository: dogeos69/rollup-node, tag: tsuki-v0.14.3@sha256:83fc65bf2457732522e18395b25dcf3b53e5d80b6963af3a6ded9b1f41c1a961}
-    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.10@sha256:b49eab5569ca34f761ce99c1b24de7b600cb6162b6eb1b95acfcef8a9a061268}
-    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.10@sha256:1239bc52f6fd4d3901a0d9d00feb88ac00b4b96f143034f59304fca43c7ff8f5}
-    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.10@sha256:27e93c4cbbb0c41275659670688851fd10995b2650fbb42785cd545ef0a23c51}
-    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.10@sha256:e9e23c20aa6772dc14dbfd6dd7f6bac4b689fbab7acde721b3d0f4414c9480b3}
-    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.10@sha256:36ea95677cdbba935f264e31ee42ff93c42b6dcea6981c1fc05d1141ca7a5d4f}
-    feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.10@sha256:a9ced93d809be3e070bcd503c20d63c1004105c42c88f48b846d4d7e8575f7f6}
-    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.10@sha256:a6e04bfd8048e29240695a682e4c883d4bfc98fee17c72468414bbd624d06eb1}
+    # same compatible rollup-node release. dogeos-rollup-node v0.3.0-beta.11
+    # (TsukiV2, codec v12) is the release Core v0.3.0-beta.11 is rolled out
+    # with; it checks peer blocks before they enter the seen-cache.
+    l2Rpc: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.11@sha256:3093903e7ccf400e69083e7c3e162864b703cc00ba79d1dd790fab4f176563d1}
+    l2Sequencer: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.11@sha256:3093903e7ccf400e69083e7c3e162864b703cc00ba79d1dd790fab4f176563d1}
+    l2Bootnode: {repository: dogeos69/rollup-node, tag: v0.3.0-beta.11@sha256:3093903e7ccf400e69083e7c3e162864b703cc00ba79d1dd790fab4f176563d1}
+    withdrawalProcessor: {repository: dogeos69/withdrawal-processor, tag: v0.3.0-beta.11@sha256:eca0b41215a8f58ada9644319d111a0f719a816fa142f5ed38d8bb332d8d9333}
+    l1Interface: {repository: dogeos69/l1-interface, tag: v0.3.0-beta.11@sha256:76f29974566fea2deffc9d21bdbe661bc1f1fc19858ce16c24c89fb085839f84}
+    tsoService: {repository: dogeos69/tso-service, tag: v0.3.0-beta.11@sha256:4d0e315bf8d5d368ff276e92f772c8dbfb5bd625956ed0afa40eec962b4c95b3}
+    proofCoordinator: {repository: dogeos69/proof-coordinator, tag: v0.3.0-beta.11@sha256:9842320d7b481281d7d6deff737103bdc516e6d6667112c05984ae42f86e553a}
+    ethDaSubmitter: {repository: dogeos69/eth-da-submitter, tag: v0.3.0-beta.11@sha256:c88ee73c0e2746d1e06b8e0fcde25f3e25114df49f53878f59cf8c9023e7aade}
+    feeOracle: {repository: dogeos69/fee-oracle, tag: v0.3.0-beta.11@sha256:608d5857f2a3b01566eff8af756723fa55d6e42831e862052fca549232304bb6}
+    cubesignerSigner: {repository: dogeos69/cubesigner-signer, tag: v0.3.0-beta.11@sha256:bc90815aa23fde033671df08665e2494ca09dff4970c3d889a41a2793ee0acda}
 
 # Real proof materials are imported from release/Worker receipts after Bridge
 # context exists. Their hashes and public identities are tool-produced, never invented.
@@ -351,8 +350,8 @@ proofTopology:
 capacityManager:
   image:
     repository: dogeos69/capacity-manager
-    # dogeos69/capacity-manager:v0.3.0-beta.10 (Core 9f5a109c)
-    digest: sha256:383979e4e1e34395bc01185191130d97d7cb43cf8a6fea204747ebd2ed2e5e0c
+    # dogeos69/capacity-manager:v0.3.0-beta.11 (Core be8c1257)
+    digest: sha256:073f3e13a5ccc5f2388340748c91c56655af47f6be79d64db4fc331ec7011152
   provider: vastai
   gpu: RTX3090                  # sm_86; must match the checked release Worker image.
   # preparation.dstack derives its project from this name.
@@ -392,7 +391,7 @@ preparation:
   # Put external inputs in its sibling 'inputs' directory or use absolute paths.
   bridge:
     mode: production
-    image: dogeos69/bridge-genesis-tools@sha256:72310b85ad52ec47d6385591a0e26ea5e13cca13a325c46fe6b093dbe8bb6c70
+    image: dogeos69/bridge-genesis-tools@sha256:0bc930ac8dab615d8aa15b4cc29717003274043244bcec7f62d7acb044032ae0
     # setup bridge-funding creates the funding input at the default path when payments are needed.
     production:
       # Existing KMS key for the Dogecoin Bridge sequencer, separate from the L2
@@ -413,7 +412,7 @@ preparation:
   proofRelease:
     # CLI retrieves the official manifest/checksum and freezes immutable image pins.
     # Requires the core release owner to publish this version's proof release.
-    version: v0.3.0-beta.10
+    version: v0.3.0-beta.11
   proofMaterials:
     mode: real
   # Explicitly request publication using the same pinned release manifest.

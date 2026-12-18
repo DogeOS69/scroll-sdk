@@ -5,7 +5,7 @@ global:
 image:
   repository: dogeos69/eth-da-submitter
   pullPolicy: IfNotPresent
-  tag: v0.3.0-beta.10@sha256:36ea95677cdbba935f264e31ee42ff93c42b6dcea6981c1fc05d1141ca7a5d4f
+  tag: v0.3.0-beta.11@sha256:c88ee73c0e2746d1e06b8e0fcde25f3e25114df49f53878f59cf8c9023e7aade
 
 # Empty command/args explicitly retain the image ENTRYPOINT and CMD.
 command: []

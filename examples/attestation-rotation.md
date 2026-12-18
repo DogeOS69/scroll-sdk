@@ -4,6 +4,12 @@ A rotation replaces the bridge's attestation signer set. Devops runs the three
 `scrollsdk bridge rotation` commands; signers follow the
 [signer kit README](../partner-kit/attestation-signer/README.md).
 
+The signer kit, the withdrawal processor and the TSO must run the same Core
+release: the kit in this SDK revision pins Core `v0.3.0-beta.11`, as the
+[example images](core-beta11-images.md) do. Its signers authenticate with
+the hybrid transport key of Core #2018, which the withdrawal processor and TSO
+of an earlier release do not support. Upgrade them together before a rotation.
+
 ## 0. Deployment kit (once per deployment, not per rotation)
 
 `scrollsdk setup signer-kit` writes the kit and `scrollsdk setup signer-kit-publish`
