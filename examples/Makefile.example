@@ -62,7 +62,7 @@ endif
 	install-l2-reth-sequencer install-l2-reth-rpc \
 	install-l2-reth-bootnode upgrade-reth-peer-allowlist \
 	install-fee-oracle \
-	install-cubesigner-signer install-tso install-withdrawal-processor install-proof-coordinator reconcile-proof-services \
+	install-cubesigner-signer require-cubesigner-signer install-tso install-withdrawal-processor install-proof-coordinator reconcile-proof-services \
 	install-blockscout install-frontends install-dogeos-bridge-history install-testnet-activity-helper \
 	delete-all delete-preinstalls delete-frontends delete-dogeos-bridge-history \
 	delete-blockscout delete-withdrawal-processor delete-proof-coordinator delete-prover-worker delete-tso \
@@ -208,7 +208,26 @@ install-tso:
 		--values values/tso-service-production.yaml \
 		--wait
 
-install-withdrawal-processor:
+# The withdrawal processor proposes its first WF transaction to the TSO as soon
+# as it has one, and the TSO dispatches it to every registered signer. If the
+# CubeSigner signer is missing, the TSO fails that proposal after three
+# dispatch attempts, and the withdrawal processor does not retry an AdvanceL2
+# with a proposal on record until another WF transaction moves its replay
+# head. When the withdrawal processor values register the CubeSigner signer
+# with the TSO, install the signer first and wait until it is ready. Its
+# readiness requires an activated policy and a valid session, so while the
+# CubeSigner policy attachment is pending, stop after make install-tso.
+WP_USES_CUBESIGNER_SIGNER = $(shell grep -Eqs 'https?://cubesigner-signer([:/"]|$$)' values/withdrawal-processor-production.yaml && echo yes)
+
+require-cubesigner-signer:
+ifeq ($(WP_USES_CUBESIGNER_SIGNER),yes)
+	helm --kube-context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" status cubesigner-signer >/dev/null 2>&1 || \
+		{ echo "require-cubesigner-signer: run make install-cubesigner-signer before the withdrawal processor; while the CubeSigner policy attachment is pending, do not install the withdrawal processor." >&2; exit 1; }
+	kubectl --context "$(KUBE_CONTEXT)" -n "$(NAMESPACE)" rollout status statefulset/cubesigner-signer --timeout=180s || \
+		{ echo "require-cubesigner-signer: the CubeSigner signer is not ready; fix it before installing the withdrawal processor." >&2; exit 1; }
+endif
+
+install-withdrawal-processor: require-cubesigner-signer
 	helm --kube-context "$(KUBE_CONTEXT)" upgrade -i withdrawal-processor $(WITHDRAWAL_PROCESSOR_CHART) -n "$(NAMESPACE)" \
 		--version $(WITHDRAWAL_PROCESSOR_CHART_VERSION) \
 		--values values/withdrawal-processor-production.yaml
@@ -235,6 +254,9 @@ install-eager-materializer:
 reconcile-proof-services:
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-eth-da-submitter
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-tso
+ifeq ($(WP_USES_CUBESIGNER_SIGNER),yes)
+	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-cubesigner-signer
+endif
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-withdrawal-processor
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-proof-coordinator
 
