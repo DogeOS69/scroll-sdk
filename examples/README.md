@@ -475,6 +475,16 @@ scrollsdk setup deployment-preflight --deployment-dir .
 make reconcile-proof-services
 ```
 
+When the withdrawal processor values register the CubeSigner signer with the
+TSO, `reconcile-proof-services` installs the TSO, then the CubeSigner signer,
+then the withdrawal processor. The signer install passes only once its policy
+attachment is executed and its session is valid. Until then the target stops
+before the withdrawal processor, which is intended: a withdrawal processor
+started without the signer sends a proposal the TSO cannot complete, and the
+withdrawal processor does not retry an AdvanceL2 with a proposal on record until
+another WF transaction moves its replay head. See
+[bridge-operator-deployment.md](bridge-operator-deployment.md).
+
 External signer operators follow the
 [signer kit README](../partner-kit/attestation-signer/README.md). Before bridge
 genesis, each runs `./signer.sh init` and sends you its public `identity.json`.

@@ -287,7 +287,16 @@ running from the base step.
    withdrawal processor retries. The CubeSigner signer and partner signers poll
    the TSO and need no inbound address.
 3. The withdrawal processor, then the proof coordinator and the dstack worker
-   controller.
+   controller. Install the withdrawal processor only after `make
+   install-cubesigner-signer` has passed and the signer is ready. The
+   withdrawal processor proposes its first WF transaction as soon as it has
+   one; if the CubeSigner signer cannot sign it, the TSO fails that proposal
+   after three dispatch attempts (about 15 minutes), and the withdrawal
+   processor does not retry an AdvanceL2 with a proposal on record until
+   another WF transaction moves its replay head. While the CubeSigner policy
+   attachment is still pending, stop after `make install-tso`. `make
+   install-withdrawal-processor` refuses to run while the signer it registers
+   with the TSO is missing or not ready.
 4. The fee oracle, once its oracle contract and writer permissions are
    confirmed. The eager materializer is optional and goes last, followed by the
    frontends.

@@ -18,10 +18,11 @@ class MakefileContextTests(unittest.TestCase):
         if targets is None:
             targets = re.findall(r'^([a-z][a-z0-9-]*):', source, re.MULTILINE)
         with tempfile.TemporaryDirectory(prefix='make-context-test-') as directory:
-            for filename in files:
+            contents = files if isinstance(files, dict) else dict.fromkeys(files, '{}\n')
+            for filename, content in contents.items():
                 fixture = pathlib.Path(directory) / filename
                 fixture.parent.mkdir(parents=True, exist_ok=True)
-                fixture.write_text('{}\n')
+                fixture.write_text(content)
             makefile = pathlib.Path(directory) / 'Makefile'
             makefile.write_text(source)
             args = ['make', '--no-print-directory', '-n', '-f', str(makefile)]
@@ -94,6 +95,21 @@ class MakefileContextTests(unittest.TestCase):
         self.assertNotIn('fund-accounts', source)
         self.assertNotIn('dogecoin-wallet-import', source)
         self.assertNotRegex(source, r'(?m)^(install|delete)-(dogecoin|blockbook):')
+
+    def test_reconcile_installs_the_cubesigner_signer_between_tso_and_withdrawal_processor(self):
+        values = {'values/withdrawal-processor-production.yaml': 'tsoSigners:\n  - uri: http://cubesigner-signer:3000\n'}
+        commands = self.expanded_commands('selected', 'chain', targets=['reconcile-proof-services'], files=values)
+        releases = [c[c.index('-i') + 1] for c in commands if 'upgrade' in c]
+        self.assertLess(releases.index('tso-service'), releases.index('cubesigner-signer'))
+        self.assertLess(releases.index('cubesigner-signer'), releases.index('withdrawal-processor'))
+        status = [i for i, c in enumerate(commands) if 'status' in c and 'cubesigner-signer' in c]
+        self.assertTrue(status)
+        self.assertLess(status[0], next(i for i, c in enumerate(commands) if 'upgrade' in c and 'withdrawal-processor' in c))
+
+        commands = self.expanded_commands('selected', 'chain', targets=['reconcile-proof-services'])
+        releases = [c[c.index('-i') + 1] for c in commands if 'upgrade' in c]
+        self.assertNotIn('cubesigner-signer', releases)
+        self.assertIn('withdrawal-processor', releases)
 
     def test_metrics_exporter_is_independently_installable(self):
         commands = self.expanded_commands('selected', 'chain', targets=['install-metrics-exporter'])
@@ -226,6 +242,32 @@ class MakefileContextTests(unittest.TestCase):
         self.assertIn('run make install-proof-coordinator first', result.stderr)
         self.assertEqual(len(calls), 1)
 
+    def test_withdrawal_processor_install_requires_a_ready_cubesigner_signer(self):
+        values = {'values/withdrawal-processor-production.yaml': 'tsoSigners:\n  - uri: http://cubesigner-signer:3000\n'}
+        result, calls, _ = self.run_with_stubs('install-withdrawal-processor', files=values,
+                                               helm='case "$*" in *"status cubesigner-signer"*) exit 1;; esac\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('run make install-cubesigner-signer before the withdrawal processor', result.stderr)
+        self.assertEqual(len(calls), 1)
+
+        result, calls, _ = self.run_with_stubs('install-withdrawal-processor', files=values,
+                                               kubectl='case "$*" in *"rollout status statefulset/cubesigner-signer"*) exit 1;; esac\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('the CubeSigner signer is not ready', result.stderr)
+        self.assertEqual(len(calls), 2)
+
+        result, calls, _ = self.run_with_stubs('install-withdrawal-processor', files=values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--kube-context selected -n chain status cubesigner-signer', calls[0])
+        self.assertIn('--context selected -n chain rollout status statefulset/cubesigner-signer', calls[1])
+        self.assertIn('upgrade -i withdrawal-processor', calls[2])
+
+    def test_withdrawal_processor_install_without_the_cubesigner_signer_skips_the_gate(self):
+        result, calls, _ = self.run_with_stubs('install-withdrawal-processor')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(calls), 1)
+        self.assertIn('upgrade -i withdrawal-processor', calls[0])
+
     def run_signer_install(self, activation_exit=0, delivered=False):
         """Run the target with stubbed tools and return its result and calls."""
         with tempfile.TemporaryDirectory() as directory:
@@ -262,7 +304,7 @@ class MakefileContextTests(unittest.TestCase):
         self.assertTrue(calls[3].startswith('helm --kube-context selected'))
         for call in calls[1:]:
             self.assertIn('values/cubesigner-signer-production.yaml', call)
-            self.assertIn('0.1.10', call)
+            self.assertIn('0.1.11', call)
 
     def test_signer_install_leaves_delivered_secrets_alone(self):
         result, calls = self.run_signer_install(delivered=True)
