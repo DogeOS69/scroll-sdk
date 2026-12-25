@@ -265,9 +265,34 @@ image and corresponding path/permission changes, not just `runAsNonRoot: true`.
 
 ## Updates, migration and retirement
 
-The pinned dstack 0.21.5 server logs its admin token at INFO during startup.
-To suppress that line using its native logging configuration, add this entry
-to the deployment's values (merge with any existing `extraEnv` entries):
+The pinned dstack 0.21.5 server logs its admin token at INFO during startup
+(`The admin token is ...`, logger `dstack._internal.server.app`; see the
+[pinned startup implementation](https://github.com/dstackai/dstack/blob/0.21.5/src/dstack/_internal/server/app.py)).
+`dstack server` logs at INFO unless `DSTACK_SERVER_LOG_LEVEL` is set, and JSON
+log formatting does not hide the token.
+
+Since chart 0.1.8, `adminTokenLogFilter.enabled` (default `true`) keeps the
+token out of the controller's logs and leaves all other log lines in place:
+
+- A ConfigMap holds [`sitecustomize.py`](files/admin-token-log-filter/sitecustomize.py),
+  mounted at `/etc/dstack-log-filter`. `PYTHONPATH` points there, so Python
+  loads it before dstack starts, in both the image entrypoint and the TLS
+  command. `PYTHONPATH` is then reserved in `extraEnv`.
+- It rewrites a log message that starts with `The admin token is ` and any log
+  message containing the value of `DSTACK_SERVER_ADMIN_TOKEN` (16 characters or
+  more) to `[redacted by the dstack-controller chart]`. The prefix rule matters
+  because that variable only initializes the admin of a new database; an
+  existing database may have another admin token.
+- It covers records sent through Python `logging`, not text a process writes to
+  stdout directly. It does not change log records written before the upgrade,
+  and does not rotate a token that was already logged.
+- When moving to another dstack version, check the startup line again and run
+  `tests/smoke_container.py`, which fails if the token reaches the container's
+  logs.
+
+The alternative is dstack's own log level, which hides every INFO line
+(provisioning and events) and keeps WARNING and ERROR (merge with any existing
+`extraEnv` entries):
 
 ```yaml
 extraEnv:
@@ -275,12 +300,8 @@ extraEnv:
     value: WARNING
 ```
 
-This suppresses all controller INFO logs while retaining WARNING and ERROR;
-worker application logs are separate. JSON log formatting alone does not hide
-the token. Apply the values through a reviewed controller upgrade. Existing log
-records are unaffected, and this setting does not rotate an exposed token.
-See the [dstack environment variable reference](https://dstack.ai/docs/reference/env/)
-and the [pinned startup implementation](https://github.com/dstackai/dstack/blob/0.21.5/src/dstack/_internal/server/app.py).
+Apply either through a reviewed controller upgrade. See the
+[dstack environment variable reference](https://dstack.ai/docs/reference/env/).
 
 - Secret contents are not read by Helm and do not trigger automatic rollouts.
   Restart the Deployment after a configuration or credential change. The

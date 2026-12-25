@@ -282,6 +282,18 @@
         ]
       }
     },
+    "adminTokenLogFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ]
+    },
     "extraEnv": {
       "type": "array",
       "items": {

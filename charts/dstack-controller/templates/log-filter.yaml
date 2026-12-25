@@ -1,0 +1,11 @@
+{{- if .Values.adminTokenLogFilter.enabled }}
+# Python loads sitecustomize.py at startup; see files/admin-token-log-filter.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-log-filter" (include "dstack-controller.fullname" .) }}
+  labels:
+    {{- include "dstack-controller.labels" . | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/admin-token-log-filter/*").AsConfig | nindent 2 }}
+{{- end }}
