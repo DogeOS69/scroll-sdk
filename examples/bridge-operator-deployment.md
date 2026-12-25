@@ -329,11 +329,16 @@ The eager target requires an enabled generated eager contract; omit it when not
 selected. Provision transaction funds to the generated DA submitter address on
 Sepolia and the fee-oracle address on L2 using the operator's wallet. This is
 separate from Dogecoin Bridge funding. Start the three partner signers against
-the exported policy and live TSO. After contracts and bridge services are verified:
+the exported policy and live TSO. After contracts and bridge services are verified,
+release the L1 genesis hold. A new network needs this step: until it runs, L2 does
+not credit Dogecoin deposits, although the withdrawal processor still records them.
 
 ```bash
 make start-l1-sync
 ```
+
+The response reports `"success":true`, and the metric
+`l1_interface_genesis_mode_active` changes from `1` to `0`.
 
 To install Blockscout, prepare its database and
 `values/blockscout-production.yaml`, then run
