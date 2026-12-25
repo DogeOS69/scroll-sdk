@@ -148,16 +148,16 @@ are 30,000,000 gas, 2-second blocks and a 1,400 ms build window.
 Empty blocks are disabled by default (`reth.sequencer.allowEmptyBlocks: false`);
 the block interval does not require producing a block when there is no eligible work.
 Reth has its own release lineage; its tag must be selected explicitly. Both
-starters pin `templates.sdkRevision` to `1af2746c90c65be10c0d0992f5da4fd0353be69e`,
-the merge of [SDK PR #226](https://github.com/DogeOS69/scroll-sdk/pull/226) on
-`v0.3.0-develop`. It carries the Core v0.3.0-beta.10 values templates, the
+starters pin `templates.sdkRevision` to `d082e6e0476c45f1d0999afd87a3ac4650c701b4`,
+the merge of [SDK PR #239](https://github.com/DogeOS69/scroll-sdk/pull/239) on
+`v0.3.0-develop`. It carries the Core v0.3.0-beta.11 values templates, the
 application-owned ALB/NLB charts and the chart pins the current CLI checks.
 Fetch that commit into the SDK checkout used by `--sdk-dir` before planning,
 and check that it is present:
 
 ```bash
-git -C /path/to/scroll-sdk fetch origin 1af2746c90c65be10c0d0992f5da4fd0353be69e
-git -C /path/to/scroll-sdk cat-file -e '1af2746c90c65be10c0d0992f5da4fd0353be69e^{commit}'
+git -C /path/to/scroll-sdk fetch origin d082e6e0476c45f1d0999afd87a3ac4650c701b4
+git -C /path/to/scroll-sdk cat-file -e 'd082e6e0476c45f1d0999afd87a3ac4650c701b4^{commit}'
 ```
 
 Fetching `v0.3.0-develop` also brings it in while that branch contains it.
