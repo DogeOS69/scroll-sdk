@@ -87,7 +87,7 @@ an explicit empty value skips the overlay. To disable an existing integration,
 regenerate an overlay with monitoring disabled rather than just omitting it.
 
 `install-dstack-controller` installs the independent OCI chart, pinned to version
-`0.1.4`, and creates its namespace if needed. `NAMESPACE` defaults to
+`0.1.8`, and creates its namespace if needed. `NAMESPACE` defaults to
 `default`; it is shared by the controller, monitoring, and the other releases.
 The CLI derives the monitoring namespace from `infrastructure.namespace`. Override `DSTACK_CONTROLLER_CHART`,
 `DSTACK_CONTROLLER_CHART_VERSION` or `DSTACK_CONTROLLER_VALUES` for a local chart,

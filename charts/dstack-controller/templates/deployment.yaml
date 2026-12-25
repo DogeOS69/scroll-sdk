@@ -17,10 +17,13 @@ spec:
     metadata:
       labels:
         {{- include "dstack-controller.selectorLabels" . | nindent 8 }}
-      {{- if or .Values.podAnnotations .Values.tls.enabled }}
+      {{- if or .Values.podAnnotations .Values.tls.enabled .Values.adminTokenLogFilter.enabled }}
       annotations:
         {{- if .Values.tls.enabled }}
         checksum/tls-proxy: {{ include "dstack-controller.tlsProxyFiles" . | sha256sum }}
+        {{- end }}
+        {{- if .Values.adminTokenLogFilter.enabled }}
+        checksum/log-filter: {{ (.Files.Glob "files/admin-token-log-filter/*").AsConfig | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -65,6 +68,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.auth.existingSecret | quote }}
                   key: {{ .Values.auth.key | quote }}
+            {{- if .Values.adminTokenLogFilter.enabled }}
+            # Loads sitecustomize.py, which keeps the admin token out of the logs.
+            - name: PYTHONPATH
+              value: /etc/dstack-log-filter
+            {{- end }}
             {{- if eq .Values.database.type "postgresql" }}
             - name: DSTACK_DATABASE_URL
               valueFrom:
@@ -95,6 +103,11 @@ spec:
               mountPath: /root/.dstack/server/config.yml
               subPath: config.yml
               readOnly: true
+            {{- if .Values.adminTokenLogFilter.enabled }}
+            - name: log-filter
+              mountPath: /etc/dstack-log-filter
+              readOnly: true
+            {{- end }}
             {{- range .Values.credentialSecrets }}
             - name: {{ printf "credentials-%s" .name }}
               mountPath: {{ printf "/etc/dstack/credentials/%s" .name }}
@@ -158,6 +171,11 @@ spec:
             items:
               - key: {{ .Values.serverConfig.key | quote }}
                 path: config.yml
+        {{- if .Values.adminTokenLogFilter.enabled }}
+        - name: log-filter
+          configMap:
+            name: {{ printf "%s-log-filter" (include "dstack-controller.fullname" .) | quote }}
+        {{- end }}
         {{- range .Values.credentialSecrets }}
         - name: {{ printf "credentials-%s" .name }}
           secret:
