@@ -206,7 +206,10 @@ class MakefileContextTests(unittest.TestCase):
         result, calls, applied = self.run_with_stubs('install-scroll-monitor', helm=helm, files=overlay,
                                                      kubectl='cat >> "$STDIN_LOG"\n')
         self.assertNotEqual(result.returncode, 0)  # The stubbed upgrade fails after the CRD step.
-        render, apply, upgrade = calls
+        # helm and kubectl run in one pipeline, so either can log its call first.
+        self.assertEqual(len(calls), 3, calls)
+        render, apply = sorted(calls[:2])
+        upgrade = calls[2]
         self.assertTrue(render.startswith('helm --kube-context selected -n chain template scroll-monitor '))
         self.assertIn('--include-crds', render)
         self.assertNotIn('show crds', render)
