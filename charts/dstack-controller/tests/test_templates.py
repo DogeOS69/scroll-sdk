@@ -252,6 +252,12 @@ record = app.makeRecord(app.name, logging.INFO, "app.py", 1, "100%% sure: {token
 print("mapping", record.args, record.getMessage())
 # logging would report a failed format with its raw arguments on stderr.
 app.info("bad %d %s", "x", "{token}")
+# A message object that cannot even be printed must not raise to the caller.
+class Unprintable:
+    def __str__(self):
+        raise ValueError("unprintable")
+app.info(Unprintable())
+app.info("after an unprintable message")
 """
         docs = resources()
         with tempfile.TemporaryDirectory() as directory:
@@ -272,6 +278,8 @@ app.info("bad %d %s", "x", "{token}")
             "dstack._internal.server.app INFO The dstack server 0.21.5 is running at http://127.0.0.1:3000",
             f"mapping {{'show_path': False}} 100% sure: {REDACTED}",
             f"dstack._internal.server.app INFO {REDACTED}",
+            f"dstack._internal.server.app INFO {REDACTED}",
+            "dstack._internal.server.app INFO after an unprintable message",
         ])
 
     def test_tls_keeps_dstack_on_loopback_behind_a_private_ca(self):

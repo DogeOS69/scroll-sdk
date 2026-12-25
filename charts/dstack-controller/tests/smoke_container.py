@@ -3,7 +3,9 @@
 Uses the chart's image, environment and mount layout, then recreates the
 container with the same volume and checks persisted authenticated identity
 and that the admin token never reaches the container's logs. The first start
-uses the image entrypoint, the second the command of tls.enabled.
+uses the image entrypoint, the second the command of tls.enabled. A third
+start sets a different DSTACK_SERVER_ADMIN_TOKEN, so the stored token is
+logged and only the startup-line rule can hide it.
 This is not a Kubernetes deployment test.
 """
 import base64
@@ -60,10 +62,32 @@ def main():
             (filter_dir / file_name).chmod(0o444)
         env = Path(directory) / "controller.env"
         token = secrets.token_hex(32)
-        env.write_text("\n".join(
-            f'{e["name"]}={e["value"]}' for e in container["env"] if "value" in e
-        ) + "\nDSTACK_SERVER_ADMIN_TOKEN=" + token + "\n")
+        other_token = secrets.token_hex(32)
+        plain_env = "\n".join(f'{e["name"]}={e["value"]}' for e in container["env"] if "value" in e)
+        env.write_text(plain_env + "\nDSTACK_SERVER_ADMIN_TOKEN=" + token + "\n")
         env.chmod(0o600)
+        other_env = Path(directory) / "controller-other-token.env"
+        other_env.write_text(plain_env + "\nDSTACK_SERVER_ADMIN_TOKEN=" + other_token + "\n")
+        other_env.chmod(0o600)
+
+        def run(env_file, *launch_and_command):
+            launch = list(launch_and_command[:2]) if launch_and_command else []
+            command = list(launch_and_command[2:])
+            docker("run", "-d", "--name", name, "--network", "none", *launch,
+                   "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                   "--env-file", str(env_file),
+                   "--mount", f"type=volume,src={volume},dst=/root/.dstack/server",
+                   "--mount", f"type=bind,src={config},dst=/root/.dstack/server/config.yml,readonly",
+                   "--mount", f"type=bind,src={filter_dir},dst={filter_mount['mountPath']},readonly",
+                   container["image"], *command)
+
+        def check_logs():
+            logs = docker("logs", name)
+            if token in logs.stdout + logs.stderr:
+                raise RuntimeError("The admin token reached the controller's logs")
+            if "The admin token is <redacted by the dstack-controller chart>" not in logs.stdout:
+                raise RuntimeError("The startup line changed; check adminTokenLogFilter against this dstack version")
+
         probe = '''
 import hashlib, json, os, urllib.request
 assert urllib.request.urlopen("http://127.0.0.1:3000/", timeout=3).status == 200
@@ -82,15 +106,10 @@ print(hashlib.sha256(json.dumps({k: user[k] for k in
             identities = []
             for attempt in range(2):
                 # The image's own entrypoint first, then the TLS mode command.
-                launch = ([] if attempt == 0 else ["--entrypoint", tls_command[0]])
-                command = ([] if attempt == 0 else tls_command[1:])
-                docker("run", "-d", "--name", name, "--network", "none", *launch,
-                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                       "--env-file", str(env),
-                       "--mount", f"type=volume,src={volume},dst=/root/.dstack/server",
-                       "--mount", f"type=bind,src={config},dst=/root/.dstack/server/config.yml,readonly",
-                       "--mount", f"type=bind,src={filter_dir},dst={filter_mount['mountPath']},readonly",
-                       container["image"], *command)
+                if attempt == 0:
+                    run(env)
+                else:
+                    run(env, "--entrypoint", tls_command[0], *tls_command[1:])
                 deadline = time.monotonic() + 120
                 while time.monotonic() < deadline:
                     result = docker("exec", name, "python3", "-c", probe, check=False)
@@ -102,27 +121,33 @@ print(hashlib.sha256(json.dumps({k: user[k] for k in
                     time.sleep(2)
                 else:
                     raise RuntimeError("Controller did not pass authenticated readiness within 120s")
-                logs = docker("logs", name)
-                if token in logs.stdout + logs.stderr:
-                    raise RuntimeError("The admin token reached the controller's logs")
-                if "The admin token is <redacted by the dstack-controller chart>" not in logs.stdout:
-                    raise RuntimeError("The startup line changed; check adminTokenLogFilter against this dstack version")
+                check_logs()
                 docker("stop", "--time", "30", name)
                 docker("rm", name)
             assert identities[0] == identities[1], "Identity changed after container recreation"
+            # The variable no longer matches the stored admin token, which dstack logs.
+            run(other_env)
+            deadline = time.monotonic() + 120
+            while "is running at" not in docker("logs", name).stdout:
+                if time.monotonic() > deadline:
+                    raise RuntimeError("Controller did not start within 120s with a different token variable")
+                time.sleep(2)
+            check_logs()
+            docker("stop", "--time", "30", name)
+            docker("rm", name)
         except Exception as error:
             logs = docker("logs", "--tail", "40", name, check=False)
             message = logs.stdout + logs.stderr
-            for line in env.read_text().splitlines():
-                if line.startswith("DSTACK_SERVER_ADMIN_TOKEN="):
-                    message = message.replace(line.split("=", 1)[1], "<redacted>")
+            for value in (token, other_token):
+                message = message.replace(value, "<redacted>")
             key = yaml.safe_load(config.read_text())["encryption"]["keys"][0]["secret"]
             raise RuntimeError(f"{error}\n{message.replace(key, '<redacted>')}") from error
         finally:
             docker("rm", "-f", name, check=False)
             docker("volume", "rm", volume)
     print("PASS: network-isolated startup, authentication, SQLite persistence and restart, "
-          "admin token kept out of the logs; resources removed")
+          "admin token kept out of the logs in both launch modes and with a changed variable; "
+          "resources removed")
 
 
 if __name__ == "__main__":

@@ -287,6 +287,12 @@ token out of the controller's logs and leaves all other log lines in place:
   rewrite exception tracebacks (`exc_info`, `stack_info`), `extra=` fields, or
   text a process writes to stdout directly. It does not change log records
   written before the upgrade, and does not rotate a token that was already logged.
+- `enabled: false`, or a rollback to chart 0.1.7 or earlier, logs the token
+  again at the next controller start.
+- `helm upgrade --reuse-values` from 0.1.7 keeps the old chart's values, which
+  lack `adminTokenLogFilter`, and fails schema validation. Pass the values file
+  with `-f` (as `examples/Makefile.example` does) or use
+  `--reset-then-reuse-values` (Helm 3.14 or later).
 - When moving to another dstack version:
   - check the startup line again;
   - check that `python -c 'import sitecustomize'` in the new image finds no

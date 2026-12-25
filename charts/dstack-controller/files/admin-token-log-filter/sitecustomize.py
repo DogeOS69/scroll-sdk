@@ -32,14 +32,23 @@ def _redact(record, message):
         record.args = None
 
 
+def _unformatted_may_hold_token(record):
+    try:
+        values = record.args.values() if isinstance(record.args, Mapping) else (record.args or ())
+        texts = [str(record.msg), *(str(value) for value in values)]
+    except Exception:
+        # Not even printable: redact rather than let logging print it.
+        return True
+    return texts[0].startswith(_PREFIX) or bool(_token and any(_token in text for text in texts))
+
+
 def _redacting_record_factory(*args, **kwargs):
     record = _base_factory(*args, **kwargs)
     try:
         message = record.getMessage()
     except Exception:
         # logging reports a failed format with the raw arguments on stderr.
-        raw = str(record.msg) + repr(record.args)
-        if str(record.msg).startswith(_PREFIX) or (_token and _token in raw):
+        if _unformatted_may_hold_token(record):
             record.msg = _REDACTED
             record.args = None
         return record
