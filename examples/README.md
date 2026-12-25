@@ -50,11 +50,24 @@ testnet activity and releasing the L1 genesis hold are separate actions.
 `install-metrics-exporter` is also available as a standalone target.
 
 After L2 is ready, `make install-chain-contracts` explicitly runs preinstalls
-before contracts. `install-blockscout`, `install-testnet-activity-helper`, and
-`start-l1-sync` remain explicit optional or lifecycle actions. The proof-service
-group installs the DA submitter, then TSO, waits for the TSO `/health` probe
-(the listener is up), then installs WP and PC. Capacity Manager requires its own
-prepared plan.
+before contracts. `install-blockscout` and `install-testnet-activity-helper`
+remain explicit optional actions. The proof-service group installs the DA
+submitter, then TSO, waits for the TSO `/health` probe (the listener is up),
+then installs the CubeSigner signer when the withdrawal processor values
+register it, then WP and PC. Capacity Manager requires its own prepared plan.
+
+A new network, or any deployment with a new L1 Interface database, also needs
+`make start-l1-sync` once, after the contracts and bridge services are verified.
+It is a separate action, but it is not optional:
+`values/l1-interface-production.yaml` holds the synthetic L1 at genesis
+(`DOGEOS_L1_INTERFACE_SEQUENCER_GENESIS_MODE: "true"`), and until the hold is
+released L2 does not credit Dogecoin deposits. The release is stored in the L1
+Interface database, so a restart does not bring the hold back. The metric
+`l1_interface_genesis_mode_active` is `1` while the hold is active and `0` after
+the release. The call fails with HTTP 400 if the hold is already released or
+cannot be released; check the metric to tell which. If you keep L2 nodes from an
+earlier deployment, first complete
+[Retained L2 nodes and the DA blob source](../docs/fresh-deployment-known-issues.md#retained-l2-nodes-and-the-da-blob-source).
 
 ### Follower restart on signer rotation
 

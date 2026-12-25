@@ -111,6 +111,19 @@ class MakefileContextTests(unittest.TestCase):
         self.assertNotIn('cubesigner-signer', releases)
         self.assertIn('withdrawal-processor', releases)
 
+    def test_reconcile_reminds_to_release_the_genesis_hold_only_when_it_is_enabled(self):
+        cases = (('"true"', True), ("'true'", True), ('true', True),
+                 ('"false" # not "true"', False), (None, False))
+        for mode, expected in cases:
+            with self.subTest(mode=mode):
+                files = {} if mode is None else {
+                    'values/l1-interface-production.yaml':
+                        f'      # DOGEOS_L1_INTERFACE_SEQUENCER_GENESIS_MODE: "true"\n      DOGEOS_L1_INTERFACE_SEQUENCER_GENESIS_MODE: {mode}\n'}
+                result, calls, _ = self.run_with_stubs('reconcile-proof-services', files=files)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(any('upgrade -i proof-coordinator' in call for call in calls))
+                self.assertEqual('run make start-l1-sync once' in result.stdout, expected)
+
     def test_metrics_exporter_is_independently_installable(self):
         commands = self.expanded_commands('selected', 'chain', targets=['install-metrics-exporter'])
         self.assertEqual(len(commands), 1)

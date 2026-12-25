@@ -259,6 +259,8 @@ ifeq ($(WP_USES_CUBESIGNER_SIGNER),yes)
 endif
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-withdrawal-processor
 	$(MAKE) -f $(firstword $(MAKEFILE_LIST)) install-proof-coordinator
+	@if grep -Eqs '^[^#]*SEQUENCER_GENESIS_MODE: *.?true' values/l1-interface-production.yaml; then \
+		echo "If the L1 Interface database is new: after the contracts and bridge services are verified, run make start-l1-sync once. Until then L2 does not credit Dogecoin deposits."; fi
 
 # Optional: prepare the database and values, then invoke this target explicitly.
 install-blockscout:
@@ -287,6 +289,11 @@ install-testnet-activity-helper:
 		--version=0.1.2 \
 		--values values/testnet-activity-helper-production.yaml
 
+# Release the L1 genesis hold. When the l1-interface values set
+# DOGEOS_L1_INTERFACE_SEQUENCER_GENESIS_MODE: "true", every new L1 Interface
+# database starts held and needs this once, after the contracts and bridge
+# services are verified; until then L2 does not credit Dogecoin deposits. The
+# release is stored in that database, so a second call fails with HTTP 400.
 start-l1-sync:
 	kubectl --context "$(KUBE_CONTEXT)" run "start-l1-sync-$$(date +%s)" \
 		-n "$(NAMESPACE)" \
