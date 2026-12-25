@@ -2,7 +2,8 @@
 
 Uses the chart's image, environment and mount layout, then recreates the
 container with the same volume and checks persisted authenticated identity
-and that the admin token never reaches the container's logs.
+and that the admin token never reaches the container's logs. The first start
+uses the image entrypoint, the second the command of tls.enabled.
 This is not a Kubernetes deployment test.
 """
 import base64
@@ -33,6 +34,10 @@ def main():
     log_filter = next(d for d in manifests if d["kind"] == "ConfigMap"
                       and d["metadata"]["name"].endswith("-log-filter"))
     filter_mount = next(m for m in container["volumeMounts"] if m["name"] == "log-filter")
+    tls_manifests = yaml.safe_load_all(subprocess.check_output(
+        ["helm", "template", "smoke", str(CHART), "--set", "tls.enabled=true"], text=True))
+    tls_deployment = next(d for d in tls_manifests if d and d["kind"] == "Deployment")
+    tls_command = tls_deployment["spec"]["template"]["spec"]["containers"][0]["command"]
     name = "dstack-chart-smoke-" + uuid.uuid4().hex[:12]
     volume = name + "-state"
     # No automatic pull: explicitly pull the pinned chart image before this test.
@@ -76,13 +81,16 @@ print(hashlib.sha256(json.dumps({k: user[k] for k in
             docker("volume", "create", volume)
             identities = []
             for attempt in range(2):
-                docker("run", "-d", "--name", name, "--network", "none",
+                # The image's own entrypoint first, then the TLS mode command.
+                launch = ([] if attempt == 0 else ["--entrypoint", tls_command[0]])
+                command = ([] if attempt == 0 else tls_command[1:])
+                docker("run", "-d", "--name", name, "--network", "none", *launch,
                        "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                        "--env-file", str(env),
                        "--mount", f"type=volume,src={volume},dst=/root/.dstack/server",
                        "--mount", f"type=bind,src={config},dst=/root/.dstack/server/config.yml,readonly",
                        "--mount", f"type=bind,src={filter_dir},dst={filter_mount['mountPath']},readonly",
-                       container["image"])
+                       container["image"], *command)
                 deadline = time.monotonic() + 120
                 while time.monotonic() < deadline:
                     result = docker("exec", name, "python3", "-c", probe, check=False)
@@ -97,7 +105,7 @@ print(hashlib.sha256(json.dumps({k: user[k] for k in
                 logs = docker("logs", name)
                 if token in logs.stdout + logs.stderr:
                     raise RuntimeError("The admin token reached the controller's logs")
-                if "The admin token is [redacted by the dstack-controller chart]" not in logs.stdout:
+                if "The admin token is <redacted by the dstack-controller chart>" not in logs.stdout:
                     raise RuntimeError("The startup line changed; check adminTokenLogFilter against this dstack version")
                 docker("stop", "--time", "30", name)
                 docker("rm", name)

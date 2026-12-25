@@ -41,7 +41,7 @@ def config_maps(docs):
 
 
 LOG_FILTER = CHART / "files/admin-token-log-filter/sitecustomize.py"
-REDACTED = "[redacted by the dstack-controller chart]"
+REDACTED = "<redacted by the dstack-controller chart>"
 
 
 class ControllerTemplates(unittest.TestCase):
@@ -247,6 +247,11 @@ app.info("The admin token is %s", "{other}")
 logging.getLogger("dstack.other").warning("bearer %s seen", "{token}")
 app.info("Applying %s...", "config.yml")
 app.info("The dstack server %s is running at %s", "0.21.5", "http://127.0.0.1:3000")
+# A mapping argument (dstack passes handler options this way) survives redaction.
+record = app.makeRecord(app.name, logging.INFO, "app.py", 1, "100%% sure: {token}", ({{"show_path": False}},), None)
+print("mapping", record.args, record.getMessage())
+# logging would report a failed format with its raw arguments on stderr.
+app.info("bad %d %s", "x", "{token}")
 """
         docs = resources()
         with tempfile.TemporaryDirectory() as directory:
@@ -265,6 +270,8 @@ app.info("The dstack server %s is running at %s", "0.21.5", "http://127.0.0.1:30
             f"dstack.other WARNING bearer {REDACTED} seen",
             "dstack._internal.server.app INFO Applying config.yml...",
             "dstack._internal.server.app INFO The dstack server 0.21.5 is running at http://127.0.0.1:3000",
+            f"mapping {{'show_path': False}} 100% sure: {REDACTED}",
+            f"dstack._internal.server.app INFO {REDACTED}",
         ])
 
     def test_tls_keeps_dstack_on_loopback_behind_a_private_ca(self):

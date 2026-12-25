@@ -280,15 +280,19 @@ token out of the controller's logs and leaves all other log lines in place:
   command. `PYTHONPATH` is then reserved in `extraEnv`.
 - It rewrites a log message that starts with `The admin token is ` and any log
   message containing the value of `DSTACK_SERVER_ADMIN_TOKEN` (16 characters or
-  more) to `[redacted by the dstack-controller chart]`. The prefix rule matters
+  more) to `<redacted by the dstack-controller chart>`. The prefix rule matters
   because that variable only initializes the admin of a new database; an
   existing database may have another admin token.
-- It covers records sent through Python `logging`, not text a process writes to
-  stdout directly. It does not change log records written before the upgrade,
-  and does not rotate a token that was already logged.
-- When moving to another dstack version, check the startup line again and run
-  `tests/smoke_container.py`, which fails if the token reaches the container's
-  logs.
+- It covers the message of records sent through Python `logging`. It does not
+  rewrite exception tracebacks (`exc_info`, `stack_info`), `extra=` fields, or
+  text a process writes to stdout directly. It does not change log records
+  written before the upgrade, and does not rotate a token that was already logged.
+- When moving to another dstack version:
+  - check the startup line again;
+  - check that `python -c 'import sitecustomize'` in the new image finds no
+    module of its own, since the chart's file would hide it;
+  - run `tests/smoke_container.py`, which starts the image with the entrypoint
+    and with the TLS command and fails if the token reaches the logs.
 
 The alternative is dstack's own log level, which hides every INFO line
 (provisioning and events) and keeps WARNING and ERROR (merge with any existing

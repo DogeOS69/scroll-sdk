@@ -64,6 +64,7 @@ credentialSecrets: []
 # dstack logs its admin token at INFO on every start. When enabled, a Python
 # startup hook (files/admin-token-log-filter) redacts that line and any other
 # log message containing DSTACK_SERVER_ADMIN_TOKEN; other logs are unchanged.
+# Tracebacks and extra fields are not rewritten; see the README.
 # It sets PYTHONPATH, which extraEnv then cannot set.
 adminTokenLogFilter:
   enabled: true
