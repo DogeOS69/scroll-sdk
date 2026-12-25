@@ -295,8 +295,9 @@ token out of the controller's logs and leaves all other log lines in place:
   `--reset-then-reuse-values` (Helm 3.14 or later).
 - When moving to another dstack version:
   - check the startup line again;
-  - check that `python -c 'import sitecustomize'` in the new image finds no
-    module of its own, since the chart's file would hide it;
+  - check that `import sitecustomize` finds no module of the image's own, run
+    with the interpreter in dstack's shebang (`head -1 "$(command -v dstack)"`),
+    since the chart's file would hide it;
   - run `tests/smoke_container.py`, which starts the image with the entrypoint
     and with the TLS command and fails if the token reaches the logs.
 

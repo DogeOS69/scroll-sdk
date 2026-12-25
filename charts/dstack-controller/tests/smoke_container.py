@@ -70,9 +70,8 @@ def main():
         other_env.write_text(plain_env + "\nDSTACK_SERVER_ADMIN_TOKEN=" + other_token + "\n")
         other_env.chmod(0o600)
 
-        def run(env_file, *launch_and_command):
-            launch = list(launch_and_command[:2]) if launch_and_command else []
-            command = list(launch_and_command[2:])
+        def run(env_file, entrypoint=None, command=()):
+            launch = ["--entrypoint", entrypoint] if entrypoint else []
             docker("run", "-d", "--name", name, "--network", "none", *launch,
                    "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                    "--env-file", str(env_file),
@@ -109,7 +108,7 @@ print(hashlib.sha256(json.dumps({k: user[k] for k in
                 if attempt == 0:
                     run(env)
                 else:
-                    run(env, "--entrypoint", tls_command[0], *tls_command[1:])
+                    run(env, entrypoint=tls_command[0], command=tls_command[1:])
                 deadline = time.monotonic() + 120
                 while time.monotonic() < deadline:
                     result = docker("exec", name, "python3", "-c", probe, check=False)
