@@ -56,14 +56,18 @@ submitter, then TSO, waits for the TSO `/health` probe (the listener is up),
 then installs the CubeSigner signer when the withdrawal processor values
 register it, then WP and PC. Capacity Manager requires its own prepared plan.
 
-A new network also needs `make start-l1-sync` once, after the contracts and
-bridge services are verified. It is a separate action, but it is not optional:
+A new network, or any deployment with a new L1 Interface database, also needs
+`make start-l1-sync` once, after the contracts and bridge services are verified.
+It is a separate action, but it is not optional:
 `values/l1-interface-production.yaml` holds the synthetic L1 at genesis
 (`DOGEOS_L1_INTERFACE_SEQUENCER_GENESIS_MODE: "true"`), and until the hold is
-released L2 does not credit Dogecoin deposits. The metric
-`l1_interface_genesis_mode_active` is `1` while the hold is active. The release
-is stored in the L1 Interface database, so a restart does not bring the hold
-back; a second call fails with HTTP 400 and changes nothing.
+released L2 does not credit Dogecoin deposits. The release is stored in the L1
+Interface database, so a restart does not bring the hold back. The metric
+`l1_interface_genesis_mode_active` is `1` while the hold is active and `0` after
+the release. The call fails with HTTP 400 if the hold is already released or
+cannot be released; check the metric to tell which. If you keep L2 nodes from an
+earlier deployment, first complete
+[Retained L2 nodes and the DA blob source](../docs/fresh-deployment-known-issues.md#retained-l2-nodes-and-the-da-blob-source).
 
 ### Follower restart on signer rotation
 

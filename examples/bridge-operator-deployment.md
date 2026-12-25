@@ -330,8 +330,10 @@ selected. Provision transaction funds to the generated DA submitter address on
 Sepolia and the fee-oracle address on L2 using the operator's wallet. This is
 separate from Dogecoin Bridge funding. Start the three partner signers against
 the exported policy and live TSO. After contracts and bridge services are verified,
-release the L1 genesis hold. A new network needs this step: until it runs, L2 does
-not credit Dogecoin deposits, although the withdrawal processor still records them.
+release the L1 genesis hold. Every new L1 Interface database needs this step: until
+it runs, L2 does not credit Dogecoin deposits, although the withdrawal processor
+still records them. If you keep L2 nodes from an earlier deployment, first complete
+[Retained L2 nodes and the DA blob source](../docs/fresh-deployment-known-issues.md#retained-l2-nodes-and-the-da-blob-source).
 
 ```bash
 make start-l1-sync
